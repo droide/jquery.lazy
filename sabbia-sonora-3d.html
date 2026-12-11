@@ -3,7 +3,7 @@
 <head>
 <meta charset="UTF-8" />
 <meta name="viewport" content="width=device-width, initial-scale=1.0, maximum-scale=1.0, user-scalable=no" />
-<title>✦ Sabbia Sonora 3D v11 — Chladni profondo & modalità reale</title>
+<title>✦ Sabbia Sonora 3D v12 — Chladni profondo & modalità reale</title>
 <style>
   *{box-sizing:border-box; -webkit-tap-highlight-color:transparent}
   html,body{margin:0; height:100%; overflow:hidden; background:#03060e;
@@ -86,10 +86,10 @@
 </div>
 
 <div id="start">
-  <h1>✦ SABBIA SONORA 3D</h1>
+  <h1>✦ SABBIA SONORA 3D — v12</h1>
   <p>LA SABBIA SI SPOSTA SUI NODI E CRESCRE IN PROFONDITÀ</p>
   <button id="bEnter">✦ &nbsp;E N T R A&nbsp; ✦</button>
-  <p class="tip">VERSIONE 11 — se non vedi scritto v11 in alto, svuota la cache o ricarica<br>trascina per ruotare · rotella / pinch per lo zoom · tocca per un impulso<br>
+  <p class="tip">VERSIONE 12 — se qui sopra non leggi v12, hai la vecchia versione in cache<br>trascina per ruotare · rotella / pinch per lo zoom · tocca per un impulso<br>
   🌀 Chladni 3D · 🔬 Reale (sfera piena di sabbia) · 🧊 Solidi (poliedri di sabbia)</p>
 </div>
 
@@ -480,6 +480,7 @@ function scatterPlate() {
     sY[i] = CY + Math.sin(a) * r;
     sVX[i] = 0; sVY[i] = 0;
     hA[i] = 0.04;
+    sRho[i] = Math.cbrt(Math.random());
   }
 }
 function scatterSphere() {
@@ -624,7 +625,7 @@ let gl = null, glOK = false;
 let pProg = null;
 let sandBufPos = null, sandBufI = null;
 let posData = null, iData = null;
-const SCALEP = 0.9, HMAX = 0.38;
+const SCALEP = 0.9, HMAX = 0.50;
 
 function compile(type, src) {
   const s = gl.createShader(type);
@@ -893,9 +894,10 @@ function renderFrame(now, dt) {
 
   if (MODE === "plate") {
     const lift = HMAX * (0.55 + 0.45 * vib);
+    const vthick = 0.13 + 0.07 * vib;
     for (let i = 0; i < NP; i++) {
       posData[i * 3]     = (sX[i] - CX) / RAD * SCALEP;
-      posData[i * 3 + 1] = hA[i] * lift;
+      posData[i * 3 + 1] = (sRho[i] * 2 - 1) * vthick + hA[i] * lift;
       posData[i * 3 + 2] = (sY[i] - CY) / RAD * SCALEP;
       const mv = PM ? samplePlate(PM, sX[i], sY[i]) * (1 - w) + samplePlate(CM, sX[i], sY[i]) * w
                     : samplePlate(CM, sX[i], sY[i]);
@@ -1079,7 +1081,7 @@ function hudUpdate() {
   if (!cur) return;
   const f = Math.round(idxToFreq(figIdx));
   $("hudMode").innerHTML = "<b>" + (MODE === "plate" ? "🌀 " : MODE === "solid" ? "🧊 " : "🔬 ") + curLabel + "</b> · " +
-    f + " Hz · " + noteName(f) + " · " + NP.toLocaleString("it-IT") + " granelli · v11";
+    f + " Hz · " + noteName(f) + " · " + NP.toLocaleString("it-IT") + " granelli · v12";
 }
 $("freq").addEventListener("input", () => {
   const f = sliderHz();
