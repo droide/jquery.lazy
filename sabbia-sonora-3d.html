@@ -905,7 +905,7 @@ function renderFrame(now, dt) {
     }
   } else if (MODE === "sphere") {
     const breathe = 0.97 + 0.03 * Math.sin(t * 1.7);
-    const amp = 0.22 + 0.22 * vib;
+    const amp = 0.30 + 0.20 * vib;
     for (let i = 0; i < NP; i++) {
       const th = (sV[i] + 0.5) / FH * Math.PI;
       const ph = sU[i] / FW * Math.PI * 2;
@@ -926,11 +926,12 @@ function renderFrame(now, dt) {
       const st = Math.sin(th), ct = Math.cos(th);
       const rv = PR ? sampleField(sU[i], sV[i], CR, PR) : samplePlateField(CR, sU[i], sV[i]);
       const ev = PE ? sampleField(sU[i], sV[i], CE, PE) : samplePlateField(CE, sU[i], sV[i]);
-      const r = rv * 0.78 * breathe * (1 + 0.05 * ev) + 0.003 * Math.sin(t * 23 + i * 2.39996);
+      const fill = 0.30 + 0.70 * sRho[i];
+      const r = rv * fill * 0.78 * breathe * (1 + 0.04 * ev) + 0.003 * Math.sin(t * 23 + i * 2.39996);
       posData[i * 3]     = st * Math.cos(ph) * r;
       posData[i * 3 + 1] = ct * r;
       posData[i * 3 + 2] = st * Math.sin(ph) * r;
-      iData[i] = Math.min(1.4, 0.12 + 0.88 * ev * ev + 0.05 * Math.sin(t * 7 + i * 1.7));
+      iData[i] = Math.min(1.4, 0.16 + 0.84 * ev * ev + 0.05 * Math.sin(t * 7 + i * 1.7));
     }
   }
 
