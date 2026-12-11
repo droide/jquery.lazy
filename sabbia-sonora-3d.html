@@ -3,7 +3,7 @@
 <head>
 <meta charset="UTF-8" />
 <meta name="viewport" content="width=device-width, initial-scale=1.0, maximum-scale=1.0, user-scalable=no" />
-<title>✦ Sabbia Sonora 3D v12 — Chladni profondo & modalità reale</title>
+<title>✦ Sabbia Sonora 3D v13 — vista fissa, mai più girare da sola</title>
 <style>
   *{box-sizing:border-box; -webkit-tap-highlight-color:transparent}
   html,body{margin:0; height:100%; overflow:hidden; background:#03060e;
@@ -78,7 +78,7 @@
   </div>
   <div class="row" id="presets"></div>
   <div class="row">
-    <button class="btn on" id="bAuto">🔁 Auto</button>
+    <button class="btn" id="bAuto">🔁 Auto</button>
     <button class="btn" id="bMode">🌀 Chladni 3D</button>
     <button class="btn" id="bTheme">🎨 Ciano</button>
     <button class="btn" id="bDens">⬤ 20k</button>
@@ -86,10 +86,10 @@
 </div>
 
 <div id="start">
-  <h1>✦ SABBIA SONORA 3D — v12</h1>
+  <h1>✦ SABBIA SONORA 3D — v13</h1>
   <p>LA SABBIA SI SPOSTA SUI NODI E CRESCRE IN PROFONDITÀ</p>
   <button id="bEnter">✦ &nbsp;E N T R A&nbsp; ✦</button>
-  <p class="tip">VERSIONE 12 — se qui sopra non leggi v12, hai la vecchia versione in cache<br>trascina per ruotare · rotella / pinch per lo zoom · tocca per un impulso<br>
+  <p class="tip">VERSIONE 13 — VISTA FISSA: la figura non gira più da sola<br>vuoi girarla tu? trascina col dito · rotella / pinch per lo zoom · tocca per un impulso<br>
   🌀 Chladni 3D · 🔬 Reale (sfera piena di sabbia) · 🧊 Solidi (poliedri di sabbia)</p>
 </div>
 
@@ -697,7 +697,7 @@ function initGL() {
 /* --- camera orbitante con inerzia --- */
 let yaw = 0.7, pitch = 0.82, dist = 2.7;
 let vyaw = 0, vpitch = 0;
-let autoRotate = true, lastTouch = 0;
+let autoRotate = false, lastTouch = 0;
 function perspective(fovy, aspect, near, far) {
   const f = 1 / Math.tan(fovy / 2), nf = 1 / (near - far);
   return new Float32Array([f / aspect, 0, 0, 0, 0, f, 0, 0, 0, 0, (far + near) * nf, -1, 0, 0, 2 * far * near * nf, 0]);
@@ -1081,7 +1081,7 @@ function hudUpdate() {
   if (!cur) return;
   const f = Math.round(idxToFreq(figIdx));
   $("hudMode").innerHTML = "<b>" + (MODE === "plate" ? "🌀 " : MODE === "solid" ? "🧊 " : "🔬 ") + curLabel + "</b> · " +
-    f + " Hz · " + noteName(f) + " · " + NP.toLocaleString("it-IT") + " granelli · v12";
+    f + " Hz · " + noteName(f) + " · " + NP.toLocaleString("it-IT") + " granelli · v13";
 }
 $("freq").addEventListener("input", () => {
   const f = sliderHz();
@@ -1122,9 +1122,11 @@ $("bDemo").addEventListener("click", () => {
   demoT = performance.now();
   toast(demoOn ? "🎬 Demo: la figura cambia da sola" : "🎬 Demo fermata");
 });
-$("bAuto").addEventListener("click", () => {
+  $("bAuto").addEventListener("click", () => {
   autoRotate = !autoRotate;
+  if (!autoRotate) { vyaw = 0; vpitch = 0; }
   $("bAuto").classList.toggle("on", autoRotate);
+  toast(autoRotate ? "🔁 Auto-rotazione ATTIVA" : "🔒 Vista FISSA — ruota solo tu col dito");
 });
 $("bMode").addEventListener("click", () => {
   MODE = MODE === "plate" ? "sphere" : MODE === "sphere" ? "solid" : "plate";
