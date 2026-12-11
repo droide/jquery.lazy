@@ -3,7 +3,7 @@
 <head>
 <meta charset="UTF-8" />
 <meta name="viewport" content="width=device-width, initial-scale=1.0, maximum-scale=1.0, user-scalable=no" />
-<title>✦ Sabbia Sonora 3D — Chladni profondo & modalità reale</title>
+<title>✦ Sabbia Sonora 3D v11 — Chladni profondo & modalità reale</title>
 <style>
   *{box-sizing:border-box; -webkit-tap-highlight-color:transparent}
   html,body{margin:0; height:100%; overflow:hidden; background:#03060e;
@@ -89,7 +89,7 @@
   <h1>✦ SABBIA SONORA 3D</h1>
   <p>LA SABBIA SI SPOSTA SUI NODI E CRESCRE IN PROFONDITÀ</p>
   <button id="bEnter">✦ &nbsp;E N T R A&nbsp; ✦</button>
-  <p class="tip">trascina per ruotare · rotella / pinch per lo zoom · tocca per un impulso<br>
+  <p class="tip">VERSIONE 11 — se non vedi scritto v11 in alto, svuota la cache o ricarica<br>trascina per ruotare · rotella / pinch per lo zoom · tocca per un impulso<br>
   🌀 Chladni 3D · 🔬 Reale (sfera piena di sabbia) · 🧊 Solidi (poliedri di sabbia)</p>
 </div>
 
@@ -1078,8 +1078,8 @@ window.addEventListener("resize", resize);
 function hudUpdate() {
   if (!cur) return;
   const f = Math.round(idxToFreq(figIdx));
-  $("hudMode").innerHTML = "<b>" + (MODE === "plate" ? "🌀 " : "🔬 ") + curLabel + "</b> · " +
-    f + " Hz · " + noteName(f) + " · " + NP.toLocaleString("it-IT") + " granelli";
+  $("hudMode").innerHTML = "<b>" + (MODE === "plate" ? "🌀 " : MODE === "solid" ? "🧊 " : "🔬 ") + curLabel + "</b> · " +
+    f + " Hz · " + noteName(f) + " · " + NP.toLocaleString("it-IT") + " granelli · v11";
 }
 $("freq").addEventListener("input", () => {
   const f = sliderHz();
