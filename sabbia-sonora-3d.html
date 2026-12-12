@@ -1,0 +1,1193 @@
+<!doctype html>
+<html lang="it">
+<head>
+<meta charset="UTF-8" />
+<meta name="viewport" content="width=device-width, initial-scale=1.0, maximum-scale=1.0, user-scalable=no" />
+<title>✦ Sabbia Sonora 3D v15 — la sabbia si sposta, non si rigenera</title>
+<style>
+  *{box-sizing:border-box; -webkit-tap-highlight-color:transparent}
+  html,body{margin:0; height:100%; overflow:hidden; background:#03060e;
+    font-family:Inter,system-ui,-apple-system,sans-serif; color:#cfeaff}
+  #bg{position:fixed; inset:0; z-index:0;
+    background:radial-gradient(120vmax 90vmax at 50% 115%, #0e1730 0%, #060b1c 45%, #03060e 78%)}
+  canvas#gl{position:fixed; inset:0; width:100%; height:100%; display:block; z-index:1;
+    cursor:grab; touch-action:none}
+  canvas#gl.drag{cursor:grabbing}
+
+  #hud{position:fixed; top:14px; left:0; right:0; text-align:center; z-index:3; pointer-events:none}
+  #hudMode{font-size:15px; letter-spacing:1.5px; color:#9fdcff; opacity:.85;
+    text-shadow:0 0 14px rgba(80,190,255,.6)}
+  #hudMode b{color:#eaf7ff}
+
+  #toast{position:fixed; top:44px; left:0; right:0; text-align:center; z-index:3; pointer-events:none;
+    font-size:12.5px; color:#ffd9a0; opacity:0; transition:opacity .4s; text-shadow:0 1px 6px #000}
+
+  #panel{position:fixed; left:50%; bottom:12px; transform:translateX(-50%); z-index:4;
+    display:flex; flex-direction:column; gap:7px; align-items:center;
+    background:rgba(8,14,32,.72); border:1px solid rgba(90,160,255,.25); border-radius:16px;
+    padding:10px 14px; backdrop-filter:blur(10px); max-width:min(96vw,760px)}
+  .row{display:flex; gap:7px; align-items:center; flex-wrap:wrap; justify-content:center}
+  .btn{background:rgba(30,52,92,.65); color:#dceeff; border:1px solid rgba(100,170,255,.3);
+    border-radius:9px; padding:7px 12px; font-size:12.5px; cursor:pointer; transition:background .15s}
+  .btn:hover{background:rgba(48,82,140,.75)}
+  .btn.on{background:rgba(38,110,190,.85); border-color:rgba(130,200,255,.65);
+    box-shadow:0 0 12px rgba(70,170,255,.35)}
+  .btn small{opacity:.65; font-size:10px}
+  .lab{font-size:11px; color:#8fb4d8; letter-spacing:1px}
+  #freq{width:min(320px,56vw); accent-color:#4fc3ff}
+  #freqOut{min-width:96px; text-align:center; color:#7cd4ff; font-variant-numeric:tabular-nums}
+  #presets .btn{padding:6px 0; width:52px; text-align:center; font-size:11.5px}
+
+  #start{position:fixed; inset:0; z-index:10; display:flex; flex-direction:column; gap:14px;
+    align-items:center; justify-content:center; text-align:center;
+    background:radial-gradient(100vmax 70vmax at 50% 60%, rgba(10,20,48,.88), rgba(2,4,10,.96));
+    transition:opacity .6s}
+  #start.hide{opacity:0; pointer-events:none}
+  #start h1{margin:0; font-size:clamp(22px,5vw,40px); letter-spacing:4px; color:#eaf7ff;
+    text-shadow:0 0 30px rgba(90,200,255,.8)}
+  #start p{margin:0; color:#8fb4d8; letter-spacing:2px; font-size:13px}
+  #start .tip{font-size:11.5px; opacity:.7; margin-top:8px}
+  #bEnter{margin-top:10px; font-size:16px; letter-spacing:3px; padding:13px 42px; border-radius:999px;
+    background:linear-gradient(180deg, rgba(60,150,255,.35), rgba(30,80,180,.25));
+    border:1px solid rgba(140,210,255,.6); color:#eaf7ff; cursor:pointer;
+    box-shadow:0 0 34px rgba(70,170,255,.45); transition:transform .15s, box-shadow .15s}
+  #bEnter:hover{transform:scale(1.05); box-shadow:0 0 50px rgba(100,190,255,.7)}
+
+  #nogl{position:fixed; inset:0; z-index:9; display:none; align-items:center; justify-content:center;
+    text-align:center; padding:30px; color:#ffc27a; font-size:14px; background:#04070f}
+</style>
+</head>
+<body>
+<div id="bg"></div>
+<canvas id="gl"></canvas>
+
+<div id="hud"><span id="hudMode"></span></div>
+<div id="toast"></div>
+
+<div id="panel">
+  <div class="row">
+    <button class="btn" id="bTone">▶ Tono</button>
+    <button class="btn" id="bMic">🎤 Mic</button>
+    <button class="btn" id="bScatter">✨ Impulso</button>
+    <button class="btn" id="bDemo">🎬 Demo</button>
+  </div>
+  <div class="row">
+    <span class="lab">FREQ</span>
+    <input type="range" id="freq" min="0" max="1000" step="1" value="300">
+    <b id="freqOut">— Hz</b>
+  </div>
+  <div class="row" id="presets"></div>
+  <div class="row">
+    <button class="btn" id="bAuto">🔁 Auto</button>
+    <button class="btn" id="bMode">🌀 Chladni 3D</button>
+    <button class="btn" id="bTheme">🎨 Ciano</button>
+    <button class="btn" id="bDens">⬤ 20k</button>
+  </div>
+</div>
+
+<div id="start">
+  <h1>✦ SABBIA SONORA 3D — v15</h1>
+  <p>LA SABBIA SI SPOSTA SUI NODI E CRESCRE IN PROFONDITÀ</p>
+  <button id="bEnter">✦ &nbsp;E N T R A&nbsp; ✦</button>
+  <p class="tip">VERSIONE 15 — al cambio frequenza la sabbia SI SPOSTA, senza rigenerarsi<br>vista fissa · trascina col dito per ruotare · pinch/rotella per lo zoom<br>
+  🌀 Chladni 3D · 🔬 Reale (sfera piena di sabbia) · 🧊 Solidi (poliedri di sabbia)</p>
+</div>
+
+<div id="nogl">⚠ Questo browser non supporta WebGL: la scena 3D richiede WebGL.<br>
+  Prova con Chrome, Edge, Firefox o Safari aggiornati.</div>
+
+<script>
+"use strict";
+window.addEventListener("error", ev => toast("⚠ " + (ev.message || "errore")));
+
+/* ============================================================
+   0. UI di base
+   ============================================================ */
+const $ = id => document.getElementById(id);
+const toastEl = $("toast");
+let toastTimer = 0;
+function toast(msg) {
+  toastEl.textContent = msg;
+  toastEl.style.opacity = "1";
+  clearTimeout(toastTimer);
+  toastTimer = setTimeout(() => { toastEl.style.opacity = "0"; }, 2600);
+}
+const NOTE_NAMES = ["Do","Do#","Re","Re#","Mi","Fa","Fa#","Sol","Sol#","La","La#","Si"];
+function noteName(f) {
+  if (f <= 0) return "";
+  const n = Math.round(12 * Math.log2(f / 261.626));
+  return NOTE_NAMES[((n % 12) + 12) % 12] + (4 + Math.floor(n / 12));
+}
+
+/* ============================================================
+   1A. MODO CHLADNI 3D — piatto circolare classico (Bessel)
+       M(r,θ) = J_m(j_{m,n}·r/R)·cos(mθ), sabbia spinta da −∇(M²),
+       e sui nodi si accumula: l'altezza cresce → rilievo 3D.
+   ============================================================ */
+const JZ = [
+  [2.4048, 5.5201, 8.6537, 11.7915, 14.9309],
+  [3.8317, 7.0156, 10.1735, 13.3237, 16.4706],
+  [5.1356, 8.4172, 11.6198, 14.7960, 17.9598],
+  [6.3802, 9.7610, 13.0152, 16.2235, 19.4094],
+  [7.5883, 11.0647, 14.3725, 17.6160, 20.8269],
+  [8.7715, 12.3386, 15.7009, 18.9801, 22.2178],
+  [9.9361, 13.5892, 17.0038, 20.3208, 23.5861],
+  [11.0864, 14.8213, 18.2881, 21.6420, 24.9349],
+  [12.2251, 16.0380, 19.5562, 22.9457, 26.2338],
+  [13.3543, 17.2422, 20.8099, 24.2379, 27.5925],
+  [14.4755, 18.4357, 22.0487, 25.5207, 28.9397],
+  [15.5891, 19.6186, 23.2765, 26.7919, 30.2479],
+  [16.6982, 20.7939, 24.4926, 28.0504, 31.5649]
+];
+function besselJ(m, x) {
+  const half = x / 2;
+  let term = Math.pow(half, m);
+  for (let i = 2; i <= m; i++) term /= i;
+  let sum = term;
+  for (let k = 1; k < 60; k++) {
+    term *= -(half * half) / (k * (k + m));
+    sum += term;
+    if (Math.abs(term) < 1e-12) break;
+  }
+  return sum;
+}
+const PLATE_MODES = [
+  [0,1],[1,1],[2,1],[0,2],[3,1],[1,2],[4,1],[2,2],
+  [5,1],[0,3],[3,2],[6,1],[1,3],[4,2],[7,1],[2,3],
+  [5,2],[8,1],[3,3],[6,2],[9,1],[4,3],[7,2],[10,1]
+];
+const GW = 200, GH = 200, CX = 100, CY = 100, RAD = 96;
+const SP = RAD / 60;
+const inside = new Uint8Array(GW * GH);
+for (let y = 0; y < GH; y++) {
+  for (let x = 0; x < GW; x++) {
+    const dx = x - CX, dy = y - CY;
+    inside[y * GW + x] = (dx * dx + dy * dy <= RAD * RAD) ? 1 : 0;
+  }
+}
+function computePlateMode(m, n) {
+  const zero = JZ[m][n - 1];
+  const M = new Float32Array(GW * GH);
+  let maxA = 1e-9;
+  for (let y = 0; y < GH; y++) {
+    for (let x = 0; x < GW; x++) {
+      const i = y * GW + x;
+      if (!inside[i]) continue;
+      const dx = x - CX, dy = y - CY;
+      const r = Math.sqrt(dx * dx + dy * dy) / RAD;
+      const u = besselJ(m, zero * r) * Math.cos(m * Math.atan2(dy, dx));
+      M[i] = u;
+      const a = Math.abs(u);
+      if (a > maxA) maxA = a;
+    }
+  }
+  const inv = 1 / maxA;
+  for (let i = 0; i < GW * GH; i++) M[i] *= inv;
+  const Gx = new Float32Array(GW * GH), Gy = new Float32Array(GW * GH);
+  for (let y = 1; y < GH - 1; y++) {
+    for (let x = 1; x < GW - 1; x++) {
+      const i = y * GW + x;
+      if (!inside[i] || !inside[i + 1] || !inside[i - 1] || !inside[i + GW] || !inside[i - GW]) continue;
+      Gx[i] = -2 * M[i] * (M[i + 1] - M[i - 1]) * 0.5;
+      Gy[i] = -2 * M[i] * (M[i + GW] - M[i - GW]) * 0.5;
+    }
+  }
+  return { M, Gx, Gy };
+}
+
+/* ============================================================
+   1B. MODO REALE — armoniche sferiche con degenerazione
+       f_l ∝ √(l(l+1)) (onde di Lamb del guscio sottile).
+       Una sfera ideale eccitata a f_l mescola tutti gli m: qui
+       la sovrapposizione è fissa per ogni l (pesi pseudo-casuali).
+   ============================================================ */
+const FACT = [1];
+for (let i = 1; i <= 34; i++) FACT.push(FACT[i - 1] * i);
+function legendreP(l, m, x) {
+  let pmm = 1;
+  if (m > 0) {
+    const somx2 = Math.sqrt(Math.max(0, 1 - x * x));
+    let fact = 1;
+    for (let i = 1; i <= m; i++) { pmm *= -fact * somx2; fact += 2; }
+  }
+  if (l === m) return pmm;
+  let pmmp1 = x * (2 * m + 1) * pmm;
+  if (l === m + 1) return pmmp1;
+  let pll = 0;
+  for (let ll = m + 2; ll <= l; ll++) {
+    pll = (x * (2 * ll - 1) * pmmp1 - (ll + m - 1) * pmm) / (ll - m);
+    pmm = pmmp1; pmmp1 = pll;
+  }
+  return pll;
+}
+function mulberry32(seed) {
+  let a = seed >>> 0;
+  return function () {
+    a |= 0; a = (a + 0x6D2B79F5) | 0;
+    let t = Math.imul(a ^ (a >>> 15), 1 | a);
+    t = (t + Math.imul(t ^ (t >>> 7), 61 | t)) ^ t;
+    return ((t ^ (t >>> 14)) >>> 0) / 4294967296;
+  };
+}
+const LMAX = 16;
+const S_L1 = Math.sqrt(2), S_LMAX = Math.sqrt(LMAX * (LMAX + 1));
+function fOfL(l) {
+  const t = (Math.sqrt(l * (l + 1)) - S_L1) / (S_LMAX - S_L1);
+  return 20 * Math.pow(1000, t);
+}
+function lOfF(f) {
+  const t = Math.log(Math.max(20, f) / 20) / Math.log(1000);
+  const x = t * (S_LMAX - S_L1) + S_L1;
+  return Math.max(1, Math.min(LMAX, Math.round((Math.sqrt(1 + 4 * x * x) - 1) / 2)));
+}
+
+const FW = 192, FH = 96, FGRID = FW * FH;
+function computeSphereMode(l) {
+  const rng = mulberry32(l * 7919 + 13);
+  const W = [], PH = [];
+  let wsum = 0;
+  for (let m = 0; m <= l; m++) {
+    const w = Math.pow(rng(), 1.6) + 0.08;
+    W.push(w); wsum += w;
+    PH.push(rng() * Math.PI * 2);
+  }
+  for (let m = 0; m <= l; m++) W[m] /= wsum;
+  const Y = new Float32Array(FGRID);
+  let maxA = 1e-9;
+  for (let iv = 0; iv < FH; iv++) {
+    const th = (iv + 0.5) / FH * Math.PI;
+    const x = Math.cos(th);
+    for (let iu = 0; iu < FW; iu++) {
+      const ph = iu / FW * Math.PI * 2;
+      let v = 0;
+      for (let m = 0; m <= l; m++) {
+        const N = Math.sqrt((2 * l + 1) / (4 * Math.PI) * FACT[l - m] / FACT[l + m] * 2);
+        v += W[m] * N * legendreP(l, m, x) * Math.cos(m * ph + PH[m]);
+      }
+      Y[iv * FW + iu] = v;
+      const a = Math.abs(v);
+      if (a > maxA) maxA = a;
+    }
+  }
+  const inv = 1 / maxA;
+  for (let i = 0; i < FGRID; i++) Y[i] *= inv;
+  const R = new Float32Array(FGRID), Gu = new Float32Array(FGRID), Gv = new Float32Array(FGRID);
+  const AMP = 0.30;
+  for (let i = 0; i < FGRID; i++) R[i] = 1 + AMP * Y[i];
+  for (let iv = 0; iv < FH; iv++) {
+    const ivU = Math.max(0, iv - 1), ivD = Math.min(FH - 1, iv + 1);
+    for (let iu = 0; iu < FW; iu++) {
+      const i = iv * FW + iu;
+      const iuL = (iu - 1 + FW) % FW, iuR = (iu + 1) % FW;
+      const yu = Y[iv * FW + iuR] - Y[iv * FW + iuL];
+      const yv = Y[ivD * FW + iu] - Y[ivU * FW + iu];
+      Gu[i] = -2 * Y[i] * yu * FW / (Math.PI * 2);
+      Gv[i] = -2 * Y[i] * yv * FH / Math.PI;
+    }
+  }
+  return { Y, R, Gu, Gv };
+}
+
+/* ============================================================
+   1B-bis. SOLIDI — poliedri platonici costruiti dalla sabbia
+   ============================================================ */
+const PHI = (1 + Math.sqrt(5)) / 2;
+function nrm(v) { const l = Math.hypot(v[0], v[1], v[2]); return [v[0] / l, v[1] / l, v[2] / l]; }
+const CYC = [];
+for (const s1 of [1,-1]) for (const s2 of [1,-1]) {
+  CYC.push(nrm([0, s1, PHI * s2]));
+  CYC.push(nrm([s1, PHI * s2, 0]));
+  CYC.push(nrm([PHI * s1, 0, s2]));
+}
+const POLYS = {
+  TETRA: [[1,1,1],[1,-1,-1],[-1,1,-1],[-1,-1,1]].map(nrm),
+  CUBE: [[1,0,0],[-1,0,0],[0,1,0],[0,-1,0],[0,0,1],[0,0,-1]],
+  OCTA: [[1,1,1],[1,1,-1],[1,-1,1],[1,-1,-1],[-1,1,1],[-1,1,-1],[-1,-1,1],[-1,-1,-1]].map(nrm),
+  DODECA: CYC.slice(),
+  ICOSA: []
+};
+for (const x of [1,-1]) for (const y of [1,-1]) for (const z of [1,-1]) POLYS.ICOSA.push(nrm([x, y, z]));
+for (const v of CYC) POLYS.ICOSA.push(v);
+const polyScale = {};
+for (const key in POLYS) {
+  const N = POLYS[key];
+  let Rv = 0;
+  const n = N.length;
+  for (let i = 0; i < n; i++) {
+    for (let j = i + 1; j < n; j++) {
+      for (let k = j + 1; k < n; k++) {
+        const a = N[i], b = N[j], c = N[k];
+        const det = a[0]*(b[1]*c[2]-b[2]*c[1]) - a[1]*(b[0]*c[2]-b[2]*c[0]) + a[2]*(b[0]*c[1]-b[1]*c[0]);
+        if (Math.abs(det) < 1e-9) continue;
+        const vx = (b[1]*c[2] - b[2]*c[1] - a[1]*c[2] + a[1]*b[2] + a[2]*c[1] - a[2]*b[1]) / det;
+        const vy = (a[0]*c[2] - a[0]*b[2] - b[0]*c[2] + b[2]*c[0] + a[2]*b[0] - a[2]*c[0]) / det;
+        const vz = (a[0]*b[1] - a[0]*c[1] - a[1]*b[0] + a[1]*c[0] + b[0]*c[1] - b[1]*c[0]) / det;
+        let ok = true;
+        for (let l = 0; l < n; l++) {
+          if (N[l][0]*vx + N[l][1]*vy + N[l][2]*vz > 1 + 1e-6) { ok = false; break; }
+        }
+        if (!ok) continue;
+        const L = Math.hypot(vx, vy, vz);
+        if (L > Rv) Rv = L;
+      }
+    }
+  }
+  polyScale[key] = 1 / Rv;
+}
+function polyR(key, d) {
+  const N = POLYS[key], s = polyScale[key];
+  let m = -1;
+  for (let i = 0; i < N.length; i++) {
+    const dp = N[i][0]*d[0] + N[i][1]*d[1] + N[i][2]*d[2];
+    if (dp > m) m = dp;
+  }
+  return s / m;
+}
+const SOLID_MODES = [
+  ["TETRA", "TETRAEDRO"], ["CUBE", "CUBO"], ["OCTA", "OTTAEDRO"],
+  ["DODECA", "DOECAEDRO"], ["ICOSA", "ICOSAEDRO"]
+];
+function computeSolidMode(key) {
+  const R = new Float32Array(FGRID), E = new Float32Array(FGRID);
+  const Gu = new Float32Array(FGRID), Gv = new Float32Array(FGRID);
+  const gap = new Float32Array(FGRID);
+  const N = POLYS[key];
+  for (let iv = 0; iv < FH; iv++) {
+    const th = (iv + 0.5) / FH * Math.PI;
+    const st = Math.sin(th), ct = Math.cos(th);
+    for (let iu = 0; iu < FW; iu++) {
+      const ph = iu / FW * Math.PI * 2;
+      const d = [st * Math.cos(ph), ct, st * Math.sin(ph)];
+      const i = iv * FW + iu;
+      R[i] = polyR(key, d);
+      let m1 = -1, m2 = -1;
+      for (let j = 0; j < N.length; j++) {
+        const dp = N[j][0]*d[0] + N[j][1]*d[1] + N[j][2]*d[2];
+        if (dp > m1) { m2 = m1; m1 = dp; } else if (dp > m2) m2 = dp;
+      }
+      gap[i] = m1 - m2;
+      E[i] = Math.max(0, 1 - gap[i] / 0.18);
+    }
+  }
+  for (let iv = 0; iv < FH; iv++) {
+    const ivU = Math.max(0, iv - 1), ivD = Math.min(FH - 1, iv + 1);
+    for (let iu = 0; iu < FW; iu++) {
+      const i = iv * FW + iu;
+      const iuL = (iu - 1 + FW) % FW, iuR = (iu + 1) % FW;
+      Gu[i] = -(gap[iv * FW + iuR] - gap[iv * FW + iuL]) * 2.5;
+      Gv[i] = -(gap[ivD * FW + iu] - gap[ivU * FW + iu]) * 2.5;
+    }
+  }
+  return { R, E, Gu, Gv };
+}
+
+/* ============================================================
+   1C. FIGURA ATTIVA (una per modalità) + transizione morbida
+   ============================================================ */
+let MODE = "plate";
+let cur = null, prev = null, blend = 1, curLabel = "";
+function plateFreqToIdx(f) {
+  const L = PLATE_MODES.length - 1;
+  return Math.max(0, Math.min(L, Math.round(Math.log(Math.max(20, f) / 20) / Math.log(1000) * L)));
+}
+function setFigure(idx, instant) {
+  idx = Math.max(0, Math.min(figCount() - 1, idx));
+  if (idx === figIdx && !instant) return;
+  prev = cur;
+  figIdx = idx;
+  if (MODE === "plate") {
+    const [m, n] = PLATE_MODES[idx];
+    cur = computePlateMode(m, n);
+    curLabel = "Chladni (" + m + "," + n + ")";
+  } else if (MODE === "sphere") {
+    const l = idx + 1;
+    cur = computeSphereMode(l);
+    curLabel = "Modo sferico l=" + l;
+  } else {
+    const [key, name] = SOLID_MODES[idx];
+    cur = computeSolidMode(key);
+    curLabel = name;
+  }
+  blend = instant ? 1 : 0;
+  if (sSet) sSet.fill(0);
+  resetRelief();
+  hudUpdate();
+}
+function figCount() { return MODE === "plate" ? PLATE_MODES.length : MODE === "sphere" ? LMAX : SOLID_MODES.length; }
+function freqToIdx(f) {
+  if (MODE === "plate") return plateFreqToIdx(f);
+  if (MODE === "sphere") return lOfF(f) - 1;
+  return Math.max(0, Math.min(SOLID_MODES.length - 1,
+    Math.round(Math.log(Math.max(20, f) / 20) / Math.log(1000) * (SOLID_MODES.length - 1))));
+}
+function idxToFreq(idx) {
+  if (MODE === "plate") return 20 * Math.pow(1000, idx / (PLATE_MODES.length - 1));
+  if (MODE === "sphere") return fOfL(idx + 1);
+  return 20 * Math.pow(1000, idx / (SOLID_MODES.length - 1));
+}
+
+function mixW() { return blend * blend * (3 - 2 * blend); }
+function samplePlate(A, gx, gy) {
+  let x = gx < 0 ? 0 : (gx > GW - 1.001 ? GW - 1.001 : gx);
+  let y = gy < 0 ? 0 : (gy > GH - 1.001 ? GH - 1.001 : gy);
+  const xi = x | 0, yi = y | 0, fx = x - xi, fy = y - yi;
+  const i = yi * GW + xi;
+  return A[i] + (A[i + 1] - A[i]) * fx + (A[i + GW] - A[i]) * fy +
+         (A[i] - A[i + 1] - A[i + GW] + A[i + GW + 1]) * fx * fy;
+}
+function sampleField(u, v, srcCur, srcPrev) {
+  let u0 = Math.floor(u), v0 = Math.floor(v);
+  const fu = u - u0, fv = v - v0;
+  const u1 = (u0 + 1) % FW;
+  u0 %= FW;
+  if (v0 < 0) v0 = 0; if (v0 > FH - 2) v0 = FH - 2;
+  const i00 = v0 * FW + u0, i10 = v0 * FW + u1, i01 = (v0 + 1) * FW + u0, i11 = (v0 + 1) * FW + u1;
+  const w = mixW();
+  const c = srcCur[i00] + (srcCur[i10] - srcCur[i00]) * fu + (srcCur[i01] - srcCur[i00]) * fv +
+            (srcCur[i00] - srcCur[i10] - srcCur[i01] + srcCur[i11]) * fu * fv;
+  if (w >= 1 || !srcPrev) return c;
+  const p = srcPrev[i00] + (srcPrev[i10] - srcPrev[i00]) * fu + (srcPrev[i01] - srcPrev[i00]) * fv +
+            (srcPrev[i00] - srcPrev[i10] - srcPrev[i01] + srcPrev[i11]) * fu * fv;
+  return p * (1 - w) + c * w;
+}
+
+/* ============================================================
+   2. SABBIA — due spazi: piatto (x,y + altezza) e sfera (u,v)
+   ============================================================ */
+let NP = 20000;
+const DENSITIES = [8000, 20000, 40000];
+let sX, sY, sVX, sVY, hA;
+let sU, sV, sVU, sVV, sSet, sH, sRho;
+let figIdx = 0;
+function allocSand(n) {
+  NP = n;
+  sX = new Float32Array(NP); sY = new Float32Array(NP);
+  sVX = new Float32Array(NP); sVY = new Float32Array(NP);
+  hA = new Float32Array(NP);
+  sU = new Float32Array(NP); sV = new Float32Array(NP);
+  sVU = new Float32Array(NP); sVV = new Float32Array(NP);
+  sSet = new Uint8Array(NP);
+  sH = new Float32Array(NP);
+  sRho = new Float32Array(NP);
+  scatterActive();
+  if (glOK) makeSandBuffers();
+}
+function scatterPlate() {
+  for (let i = 0; i < NP; i++) {
+    const a = Math.random() * Math.PI * 2;
+    const r = Math.sqrt(Math.random()) * RAD * 0.96;
+    sX[i] = CX + Math.cos(a) * r;
+    sY[i] = CY + Math.sin(a) * r;
+    sVX[i] = 0; sVY[i] = 0;
+    hA[i] = 0.04;
+    sRho[i] = Math.cbrt(Math.random());
+  }
+}
+function scatterSphere() {
+  for (let i = 0; i < NP; i++) {
+    sU[i] = Math.random() * FW;
+    const t = Math.random() * 2 - 1;
+    sV[i] = Math.acos(t) / Math.PI * FH - 0.5;
+    sVU[i] = 0; sVV[i] = 0;
+    sRho[i] = Math.cbrt(Math.random());
+  }
+  if (sSet) sSet.fill(0);
+  if (sH) sH.fill(0.04);
+}
+function scatterActive() { if (MODE === "plate") scatterPlate(); else scatterSphere(); }
+function resetRelief() {
+  /* Le creste NON collassano al cambio frequenza: la sabbia migra e
+     le creste si spostano con lei (erosione naturale in stepPlate). */
+  if (MODE === "plate" && hA) for (let i = 0; i < NP; i++) hA[i] *= 0.85;
+  if (MODE === "sphere" && sH) sH.fill(0.05);
+}
+function scatterAtPlate(gx, gy) {
+  for (let i = 0; i < NP; i++) {
+    const dx = sX[i] - gx, dy = sY[i] - gy;
+    const d2 = dx * dx + dy * dy;
+    if (d2 < 220) {
+      const d = Math.sqrt(d2) || 1;
+      const push = (15 - d) * 0.45;
+      sX[i] += dx / d * push + (Math.random() - 0.5) * 2;
+      sY[i] += dy / d * push + (Math.random() - 0.5) * 2;
+      hA[i] *= 0.5;
+    }
+  }
+}
+function scatterAtSphere(gu, gv) {
+  if (sSet) sSet.fill(0);
+  for (let i = 0; i < NP; i++) {
+    let du = sU[i] - gu;
+    if (du > FW / 2) du -= FW; if (du < -FW / 2) du += FW;
+    const dv = sV[i] - gv;
+    const d2 = du * du + dv * dv;
+    if (d2 < 400) {
+      const d = Math.sqrt(d2) || 1;
+      const push = (20 - d) * 0.5;
+      sU[i] += du / d * push; sV[i] += dv / d * push;
+      sRho[i] = Math.cbrt(Math.random());
+    }
+  }
+}
+let vib = 0.35;
+function stepPlate(dt) {
+  const k = Math.min(2.2, dt * 60);
+  const damp = Math.pow(0.8, k);
+  const fAcc = 0.16 * (0.35 + vib) * k * SP;
+  const nAcc = 0.05 * vib * k;
+  const cap = 1.9 * k * SP;
+  const R = RAD * 0.985, R2 = R * R;
+  const w = mixW();
+  const CM = cur.M, CGx = cur.Gx, CGy = cur.Gy;
+  const PM = prev && w < 1 ? prev.M : null;
+  const PGx = prev && w < 1 ? prev.Gx : null;
+  const PGy = prev && w < 1 ? prev.Gy : null;
+  for (let i = 0; i < NP; i++) {
+    const gx = sX[i], gy = sY[i];
+    const gxc = samplePlate(CGx, gx, gy), gyc = samplePlate(CGy, gx, gy);
+    const gxx = PM ? samplePlate(PGx, gx, gy) * (1 - w) + gxc * w : gxc;
+    const gyy = PM ? samplePlate(PGy, gx, gy) * (1 - w) + gyc * w : gyc;
+    sVX[i] = sVX[i] * damp + gxx * fAcc + (Math.random() - 0.5) * nAcc;
+    sVY[i] = sVY[i] * damp + gyy * fAcc + (Math.random() - 0.5) * nAcc;
+    const sp = Math.abs(sVX[i]) + Math.abs(sVY[i]);
+    if (sp > cap) { const s = cap / sp; sVX[i] *= s; sVY[i] *= s; }
+    let nx = sX[i] + sVX[i] * k;
+    let ny = sY[i] + sVY[i] * k;
+    const dx = nx - CX, dy = ny - CY;
+    const r2 = dx * dx + dy * dy;
+    if (r2 > R2) {
+      const r = Math.sqrt(r2) || 1;
+      nx = CX + dx / r * R; ny = CY + dy / r * R;
+      sVX[i] *= -0.3; sVY[i] *= -0.3;
+    }
+    sX[i] = nx; sY[i] = ny;
+
+    const mv = PM ? samplePlate(PM, gx, gy) * (1 - w) + samplePlate(CM, gx, gy) * w
+                  : samplePlate(CM, gx, gy);
+    const ma = Math.abs(mv);
+    const spd = Math.min(1, sp / cap);
+    const settled = (1 - Math.min(1, ma * 1.8)) * (1 - Math.min(1, spd * 1.6));
+    let h = hA[i] + (0.020 * settled - 0.060 * Math.max(0, ma * vib - 0.25)) * k;
+    hA[i] = h < 0 ? 0 : (h > 1 ? 1 : h);
+  }
+  if (blend < 1) blend = Math.min(1, blend + 0.03);
+}
+function stepSphere(dt) {
+  /* Migrazione dolce: i granelli SCIVOLANO verso le linee nodali della
+     figura selezionata (niente rigenerazione da zero al cambio frequenza).
+     Il raggio volumetrico sRho non cambia mai: la nube resta piena e 3D. */
+  const k = Math.min(2.2, dt * 60);
+  const damp = Math.pow(0.85, k);
+  const fAcc = 0.045 * (0.35 + vib * 0.65) * k;
+  const cap = 0.9 * k;
+  const Rv = FH - 2;
+  const CGu = cur.Gu, CGv = cur.Gv;
+  if (CGu) {
+    const PGu = prev && blend < 1 ? prev.Gu : null, PGv = prev && blend < 1 ? prev.Gv : null;
+    for (let i = 0; i < NP; i++) {
+      const gu = sampleField(sU[i], sV[i], CGu, PGu);
+      const gv = sampleField(sU[i], sV[i], CGv, PGv);
+      sVU[i] = sVU[i] * damp + gu * fAcc;
+      sVV[i] = sVV[i] * damp + gv * fAcc;
+      const sp = Math.abs(sVU[i]) + Math.abs(sVV[i]);
+      if (sp > cap) { const s = cap / sp; sVU[i] *= s; sVV[i] *= s; }
+      sU[i] += sVU[i] * k;
+      if (sU[i] < 0) sU[i] += FW; if (sU[i] >= FW) sU[i] -= FW;
+      sV[i] += sVV[i] * k;
+      if (sV[i] < 0) { sV[i] = -sV[i]; sVV[i] *= -0.4; }
+      if (sV[i] > Rv) { sV[i] = 2 * Rv - sV[i]; sVV[i] *= -0.4; }
+    }
+  }
+  if (blend < 1) blend = Math.min(1, blend + 0.03);
+}
+function samplePlateField(A, u, v) {
+  let u0 = Math.floor(u), v0 = Math.floor(v);
+  const fu = u - u0, fv = v - v0;
+  const u1 = (u0 + 1) % FW;
+  u0 %= FW;
+  if (v0 < 0) v0 = 0; if (v0 > FH - 2) v0 = FH - 2;
+  const i00 = v0 * FW + u0, i10 = v0 * FW + u1, i01 = (v0 + 1) * FW + u0, i11 = (v0 + 1) * FW + u1;
+  return A[i00] + (A[i10] - A[i00]) * fu + (A[i01] - A[i00]) * fv +
+         (A[i00] - A[i10] - A[i01] + A[i11]) * fu * fv;
+}
+function stepSolid(dt) {
+  const k = Math.min(2.2, dt * 60);
+  const damp = Math.pow(0.86, k);
+  const fAcc = 0.30 * (0.4 + vib * 0.6) * k;
+  const nAcc = 0.015 * vib * k;
+  const cap = 1.6 * k;
+  const Rv = FH - 2;
+  const w = mixW();
+  const CGu = cur.Gu, CGv = cur.Gv;
+  const PGu = prev && w < 1 ? prev.Gu : null, PGv = prev && w < 1 ? prev.Gv : null;
+  for (let i = 0; i < NP; i++) {
+    const gu = PGu ? sampleField(sU[i], sV[i], CGu, PGu) : samplePlateField(CGu, sU[i], sV[i]);
+    const gv = PGv ? sampleField(sU[i], sV[i], CGv, PGv) : samplePlateField(CGv, sU[i], sV[i]);
+    sVU[i] = sVU[i] * damp + gu * fAcc + (Math.random() - 0.5) * nAcc;
+    sVV[i] = sVV[i] * damp + gv * fAcc + (Math.random() - 0.5) * nAcc;
+    const sp = Math.abs(sVU[i]) + Math.abs(sVV[i]);
+    if (sp > cap) { const s = cap / sp; sVU[i] *= s; sVV[i] *= s; }
+    sU[i] += sVU[i] * k;
+    if (sU[i] < 0) sU[i] += FW; if (sU[i] >= FW) sU[i] -= FW;
+    sV[i] += sVV[i] * k;
+    if (sV[i] < 0) { sV[i] = -sV[i]; sVV[i] *= -0.4; }
+    if (sV[i] > Rv) { sV[i] = 2 * Rv - sV[i]; sVV[i] *= -0.4; }
+  }
+  if (blend < 1) blend = Math.min(1, blend + 0.03);
+}
+function stepSand(dt) {
+  if (MODE === "plate") stepPlate(dt);
+  else if (MODE === "solid") stepSolid(dt);
+  else stepSphere(dt);
+}
+
+/* ============================================================
+   3. WEBGL
+   ============================================================ */
+const canvas = $("gl");
+let gl = null, glOK = false;
+let pProg = null;
+let sandBufPos = null, sandBufI = null;
+let posData = null, iData = null;
+const SCALEP = 0.9, HMAX = 0.62;
+
+function compile(type, src) {
+  const s = gl.createShader(type);
+  gl.shaderSource(s, src); gl.compileShader(s);
+  if (!gl.getShaderParameter(s, gl.COMPILE_STATUS)) throw new Error(gl.getShaderInfoLog(s) || "shader");
+  return s;
+}
+function program(vs, fs, attribs, uniforms) {
+  const p = gl.createProgram();
+  gl.attachShader(p, compile(gl.VERTEX_SHADER, vs));
+  gl.attachShader(p, compile(gl.FRAGMENT_SHADER, fs));
+  gl.linkProgram(p);
+  if (!gl.getProgramParameter(p, gl.LINK_STATUS)) throw new Error(gl.getProgramInfoLog(p) || "link");
+  const o = { prog: p };
+  attribs.forEach(a => o[a] = gl.getAttribLocation(p, a));
+  uniforms.forEach(u => o[u] = gl.getUniformLocation(p, u));
+  return o;
+}
+
+const THEMES = [
+  ["Ciano",    [0.10, 0.45, 1.00], [0.75, 1.00, 1.00]],
+  ["Oro",      [1.00, 0.42, 0.08], [1.00, 0.96, 0.62]],
+  ["Magenta",  [0.75, 0.10, 0.60], [1.00, 0.62, 0.95]],
+  ["Smeraldo", [0.05, 0.55, 0.30], [0.72, 1.00, 0.80]],
+  ["Ghiaccio", [0.18, 0.32, 0.95], [0.92, 0.97, 1.00]]
+];
+let themeIdx = 0;
+
+function makeSandBuffers() {
+  posData = new Float32Array(NP * 3);
+  iData = new Float32Array(NP);
+  sandBufPos = gl.createBuffer();
+  gl.bindBuffer(gl.ARRAY_BUFFER, sandBufPos);
+  gl.bufferData(gl.ARRAY_BUFFER, posData, gl.DYNAMIC_DRAW);
+  sandBufI = gl.createBuffer();
+  gl.bindBuffer(gl.ARRAY_BUFFER, sandBufI);
+  gl.bufferData(gl.ARRAY_BUFFER, iData, gl.DYNAMIC_DRAW);
+}
+
+function initGL() {
+  try {
+    gl = canvas.getContext("webgl", { antialias: true, alpha: true })
+         || canvas.getContext("experimental-webgl");
+    if (!gl) throw new Error("no webgl");
+    pProg = program(
+      "attribute vec3 aPos; attribute float aI;" +
+      "uniform mat4 uMVP; uniform float uSize;" +
+      "varying float vI;" +
+      "void main(){" +
+      "  vI = aI;" +
+      "  vec4 cp = uMVP * vec4(aPos, 1.0);" +
+      "  gl_Position = cp;" +
+      "  gl_PointSize = clamp(uSize / max(cp.w, 0.2), 1.0, 24.0); }",
+      "precision mediump float;" +
+      "uniform vec3 uColA; uniform vec3 uColB; uniform float uAlpha; varying float vI;" +
+      "void main(){" +
+      "  float a = smoothstep(0.5, 0.05, length(gl_PointCoord - 0.5));" +
+      "  vec3 col = mix(uColA, uColB, vI);" +
+      "  gl_FragColor = vec4(col * a * uAlpha, 1.0); }",
+      ["aPos", "aI"], ["uMVP", "uSize", "uColA", "uColB", "uAlpha"]);
+    makeSandBuffers();
+    glOK = true;
+  } catch (e) {
+    glOK = false;
+    $("nogl").style.display = "flex";
+  }
+}
+
+/* --- camera orbitante con inerzia --- */
+let yaw = 0.7, pitch = 0.82, dist = 2.7;
+let vyaw = 0, vpitch = 0;
+let autoRotate = false, lastTouch = 0;
+function perspective(fovy, aspect, near, far) {
+  const f = 1 / Math.tan(fovy / 2), nf = 1 / (near - far);
+  return new Float32Array([f / aspect, 0, 0, 0, 0, f, 0, 0, 0, 0, (far + near) * nf, -1, 0, 0, 2 * far * near * nf, 0]);
+}
+function cross(a, b) {
+  return [a[1] * b[2] - a[2] * b[1], a[2] * b[0] - a[0] * b[2], a[0] * b[1] - a[1] * b[0]];
+}
+function lookAt(ex, ey, ez) {
+  const zl = Math.hypot(ex, ey, ez) || 1;
+  const z = [ex / zl, ey / zl, ez / zl];
+  const f = [-z[0], -z[1], -z[2]];
+  let x = cross(f, [0, 1, 0]);
+  const xl = Math.hypot(x[0], x[1], x[2]) || 1;
+  x = [x[0] / xl, x[1] / xl, x[2] / xl];
+  const y = cross(z, x);
+  return new Float32Array([
+    x[0], y[0], z[0], 0,
+    x[1], y[1], z[1], 0,
+    x[2], y[2], z[2], 0,
+    -(x[0] * ex + x[1] * ey + x[2] * ez),
+    -(y[0] * ex + y[1] * ey + y[2] * ez),
+    -(z[0] * ex + z[1] * ey + z[2] * ez), 1
+  ]);
+}
+function mul(a, b) {
+  const o = new Float32Array(16);
+  for (let c = 0; c < 4; c++) {
+    for (let r = 0; r < 4; r++) {
+      o[c * 4 + r] = a[r] * b[c * 4] + a[4 + r] * b[c * 4 + 1] + a[8 + r] * b[c * 4 + 2] + a[12 + r] * b[c * 4 + 3];
+    }
+  }
+  return o;
+}
+const FOV = 42 * Math.PI / 180;
+function camMVP() {
+  const ce = Math.cos(pitch);
+  const ex = Math.sin(yaw) * ce * dist, ey = Math.sin(pitch) * dist, ez = Math.cos(yaw) * ce * dist;
+  return mul(perspective(FOV, canvas.width / Math.max(1, canvas.height), 0.1, 30), lookAt(ex, ey, ez));
+}
+function rayHitPlaneY0(nx, ny) {
+  const tx = nx * 2 - 1, ty = 1 - ny * 2;
+  const tanHF = Math.tan(FOV / 2);
+  const ce = Math.cos(pitch);
+  const ex = Math.sin(yaw) * ce * dist, ey = Math.sin(pitch) * dist, ez = Math.cos(yaw) * ce * dist;
+  const zl = Math.hypot(ex, ey, ez);
+  const f = [-ex / zl, -ey / zl, -ez / zl];
+  let r = cross(f, [0, 1, 0]);
+  const rl = Math.hypot(r[0], r[1], r[2]) || 1;
+  r = [r[0] / rl, r[1] / rl, r[2] / rl];
+  const u = cross(r, f);
+  const asp = canvas.width / Math.max(1, canvas.height);
+  let d = [
+    f[0] + r[0] * tx * tanHF * asp + u[0] * ty * tanHF,
+    f[1] + r[1] * tx * tanHF * asp + u[1] * ty * tanHF,
+    f[2] + r[2] * tx * tanHF * asp + u[2] * ty * tanHF
+  ];
+  const dl = Math.hypot(d[0], d[1], d[2]);
+  d = [d[0] / dl, d[1] / dl, d[2] / dl];
+  if (d[1] >= -1e-4) return null;
+  const t = -ey / d[1];
+  const hx = ex + d[0] * t, hz = ez + d[2] * t;
+  if (hx * hx + hz * hz > 2.2) return null;
+  return [hx, hz];
+}
+function raySphereHit(nx, ny) {
+  const tx = nx * 2 - 1, ty = 1 - ny * 2;
+  const tanHF = Math.tan(FOV / 2);
+  const ce = Math.cos(pitch);
+  const ex = Math.sin(yaw) * ce * dist, ey = Math.sin(pitch) * dist, ez = Math.cos(yaw) * ce * dist;
+  const zl = Math.hypot(ex, ey, ez);
+  const f = [-ex / zl, -ey / zl, -ez / zl];
+  let r = cross(f, [0, 1, 0]);
+  const rl = Math.hypot(r[0], r[1], r[2]) || 1;
+  r = [r[0] / rl, r[1] / rl, r[2] / rl];
+  const u = cross(r, f);
+  const asp = canvas.width / Math.max(1, canvas.height);
+  let d = [
+    f[0] + r[0] * tx * tanHF * asp + u[0] * ty * tanHF,
+    f[1] + r[1] * tx * tanHF * asp + u[1] * ty * tanHF,
+    f[2] + r[2] * tx * tanHF * asp + u[2] * ty * tanHF
+  ];
+  const dl = Math.hypot(d[0], d[1], d[2]);
+  d = [d[0] / dl, d[1] / dl, d[2] / dl];
+  const b = 2 * (ex * d[0] + ey * d[1] + ez * d[2]);
+  const c = ex * ex + ey * ey + ez * ez - 1.1 * 1.1;
+  const disc = b * b - 4 * c;
+  if (disc < 0) return null;
+  const t = (-b - Math.sqrt(disc)) / 2;
+  if (t < 0) return null;
+  const px = ex + d[0] * t, py = ey + d[1] * t, pz = ez + d[2] * t;
+  const il = 1 / Math.hypot(px, py, pz);
+  let phi = Math.atan2(pz * il, px * il);
+  if (phi < 0) phi += Math.PI * 2;
+  const theta = Math.acos(Math.max(-1, Math.min(1, py * il)));
+  return [phi / (Math.PI * 2) * FW, theta / Math.PI * FH - 0.5];
+}
+
+/* ============================================================
+   4. AUDIO
+   ============================================================ */
+let actx = null, analyser = null, freqData = null;
+let osc = null, oscGain = null, micStream = null, micSrc = null;
+let toneOn = false, micOn = false;
+let micCand = -1, micCandT = 0;
+
+function ensureCtx() {
+  if (!actx) actx = new (window.AudioContext || window.webkitAudioContext)();
+  if (actx.state === "suspended") actx.resume();
+  if (!analyser) {
+    analyser = actx.createAnalyser();
+    analyser.fftSize = 4096;
+    analyser.smoothingTimeConstant = 0.7;
+    freqData = new Uint8Array(analyser.frequencyBinCount);
+  }
+}
+function sliderHz() { return 20 * Math.pow(1000, $("freq").value / 1000); }
+function setToneFreq(f) { if (osc) osc.frequency.value = f; }
+function startTone() {
+  ensureCtx();
+  stopMic();
+  osc = actx.createOscillator();
+  oscGain = actx.createGain();
+  osc.type = "sine";
+  osc.frequency.value = sliderHz();
+  oscGain.gain.value = 0.12;
+  osc.connect(oscGain);
+  oscGain.connect(actx.destination);
+  oscGain.connect(analyser);
+  osc.start();
+  toneOn = true;
+  $("bTone").classList.add("on");
+  toast("♪ Tono attivo: " + Math.round(sliderHz()) + " Hz · " + noteName(sliderHz()));
+}
+function stopTone() {
+  if (osc) { try { osc.stop(); } catch (e) {} osc = null; }
+  toneOn = false;
+  $("bTone").classList.remove("on");
+}
+async function startMic() {
+  stopTone();
+  try {
+    ensureCtx();
+    if (!navigator.mediaDevices || !navigator.mediaDevices.getUserMedia) throw new Error("navigatore non supportato");
+    micStream = await navigator.mediaDevices.getUserMedia({ audio: true });
+    micSrc = actx.createMediaStreamSource(micStream);
+    micSrc.connect(analyser);
+    micOn = true;
+    $("bMic").classList.add("on");
+    toast("🎤 Microfono attivo: la musica sceglie la figura");
+  } catch (e) {
+    toast("🎤 Mic non disponibile: " + (e && e.name ? e.name : "errore") + " — serve https:// o localhost");
+  }
+}
+function stopMic() {
+  if (micStream) { micStream.getTracks().forEach(t => t.stop()); micStream = null; }
+  micOn = false;
+  $("bMic").classList.remove("on");
+}
+function analyzeMic() {
+  analyser.getByteFrequencyData(freqData);
+  const binHz = actx.sampleRate / analyser.fftSize;
+  let sum = 0, n = 0;
+  for (let hz = 50; hz < 8000; hz += binHz) { sum += freqData[Math.round(hz / binHz)]; n++; }
+  const level = n ? (sum / n) / 255 : 0;
+  let best = 0, bestVal = 40;
+  const lo = Math.max(1, Math.floor(20 / binHz));
+  const hi = Math.min(freqData.length - 1, Math.ceil(16000 / binHz));
+  for (let i = lo; i <= hi; i++) {
+    if (freqData[i] > bestVal) { bestVal = freqData[i]; best = i; }
+  }
+  const domFreq = bestVal > 45 ? best * binHz : 0;
+  if (domFreq > 0) {
+    const wanted = freqToIdx(domFreq);
+    const now = performance.now();
+    if (wanted !== micCand) { micCand = wanted; micCandT = now; }
+    else if (wanted !== figIdx && now - micCandT > 220) setFigure(wanted);
+  }
+  return level;
+}
+
+/* ============================================================
+   5. RENDER — niente riflessi, niente scenografia: solo sabbia
+   ============================================================ */
+function renderFrame(now, dt) {
+  if (!glOK) return;
+  const t = now / 1000;
+  const w = mixW();
+  const CM = cur.M, CYv = cur.Y, CR = cur.R, CE = cur.E;
+  const PM = prev && w < 1 ? prev.M : null;
+  const PYv = prev && w < 1 ? prev.Y : null;
+  const PR = prev && w < 1 ? prev.R : null;
+  const PE = prev && w < 1 ? prev.E : null;
+  const flick = 0.92 + 0.05 * Math.sin(t * 37) + 0.03 * Math.sin(t * 8.3);
+
+  if (MODE === "plate") {
+    const lift = HMAX * (0.55 + 0.45 * vib);
+    const vthick = 0.22 + 0.10 * vib;
+    for (let i = 0; i < NP; i++) {
+      posData[i * 3]     = (sX[i] - CX) / RAD * SCALEP;
+      posData[i * 3 + 1] = (sRho[i] * 2 - 1) * vthick + hA[i] * lift;
+      posData[i * 3 + 2] = (sY[i] - CY) / RAD * SCALEP;
+      const mv = PM ? samplePlate(PM, sX[i], sY[i]) * (1 - w) + samplePlate(CM, sX[i], sY[i]) * w
+                    : samplePlate(CM, sX[i], sY[i]);
+      const node = 1 - Math.min(1, Math.abs(mv) * 1.5);
+      iData[i] = Math.min(1.4, 0.14 + 0.62 * node * node + 0.75 * hA[i] +
+                 0.06 * Math.sin(t * 6 + i * 1.7));
+    }
+  } else if (MODE === "sphere") {
+    const breathe = 0.97 + 0.03 * Math.sin(t * 1.7);
+    const amp = 0.30 + 0.20 * vib;
+    for (let i = 0; i < NP; i++) {
+      const th = (sV[i] + 0.5) / FH * Math.PI;
+      const ph = sU[i] / FW * Math.PI * 2;
+      const st = Math.sin(th), ct = Math.cos(th);
+      const yv = PYv ? sampleField(sU[i], sV[i], CYv, PYv) : samplePlateField(CYv, sU[i], sV[i]);
+      const r = sRho[i] * (1 + amp * yv) * breathe * 0.78 + 0.004 * Math.sin(t * 21 + i * 2.39996);
+      posData[i * 3]     = st * Math.cos(ph) * r;
+      posData[i * 3 + 1] = ct * r;
+      posData[i * 3 + 2] = st * Math.sin(ph) * r;
+      const aa = Math.min(1, Math.abs(yv) * 1.3);
+      const node = 1 - aa;
+      iData[i] = Math.min(1.4, 0.22 + 0.60 * aa + 0.30 * node * node + 0.08 * Math.sin(t * 7 + i * 1.7));
+    }
+  } else {
+    const breathe = 0.98 + 0.02 * Math.sin(t * 1.9);
+    for (let i = 0; i < NP; i++) {
+      const th = (sV[i] + 0.5) / FH * Math.PI;
+      const ph = sU[i] / FW * Math.PI * 2;
+      const st = Math.sin(th), ct = Math.cos(th);
+      const rv = PR ? sampleField(sU[i], sV[i], CR, PR) : samplePlateField(CR, sU[i], sV[i]);
+      const ev = PE ? sampleField(sU[i], sV[i], CE, PE) : samplePlateField(CE, sU[i], sV[i]);
+      const fill = 0.22 + 0.78 * sRho[i];
+      const r = rv * fill * 0.78 * breathe * (1 + 0.04 * ev) + 0.003 * Math.sin(t * 23 + i * 2.39996);
+      posData[i * 3]     = st * Math.cos(ph) * r;
+      posData[i * 3 + 1] = ct * r;
+      posData[i * 3 + 2] = st * Math.sin(ph) * r;
+      iData[i] = Math.min(1.4, 0.16 + 0.84 * ev * ev + 0.05 * Math.sin(t * 7 + i * 1.7));
+    }
+  }
+
+  const th2 = THEMES[themeIdx];
+  gl.viewport(0, 0, canvas.width, canvas.height);
+  gl.clearColor(0, 0, 0, 0);
+  gl.clear(gl.COLOR_BUFFER_BIT);
+  gl.enable(gl.BLEND);
+  gl.blendFunc(gl.ONE, gl.ONE);
+  gl.disable(gl.DEPTH_TEST);
+
+  const mvp = camMVP();
+  gl.bindBuffer(gl.ARRAY_BUFFER, sandBufPos);
+  gl.bufferSubData(gl.ARRAY_BUFFER, 0, posData);
+  gl.bindBuffer(gl.ARRAY_BUFFER, sandBufI);
+  gl.bufferSubData(gl.ARRAY_BUFFER, 0, iData);
+
+  const drawPass = (size, alpha) => {
+    gl.useProgram(pProg.prog);
+    gl.uniformMatrix4fv(pProg.uMVP, false, mvp);
+    gl.uniform1f(pProg.uSize, size);
+    gl.uniform3f(pProg.uColA, th2[1][0], th2[1][1], th2[1][2]);
+    gl.uniform3f(pProg.uColB, th2[2][0], th2[2][1], th2[2][2]);
+    gl.uniform1f(pProg.uAlpha, alpha * flick);
+    gl.bindBuffer(gl.ARRAY_BUFFER, sandBufPos);
+    gl.enableVertexAttribArray(pProg.aPos);
+    gl.vertexAttribPointer(pProg.aPos, 3, gl.FLOAT, false, 0, 0);
+    gl.bindBuffer(gl.ARRAY_BUFFER, sandBufI);
+    gl.enableVertexAttribArray(pProg.aI);
+    gl.vertexAttribPointer(pProg.aI, 1, gl.FLOAT, false, 0, 0);
+    gl.drawArrays(gl.POINTS, 0, NP);
+  };
+  drawPass(30, 0.07);
+  drawPass(12, 0.55);
+}
+
+/* ============================================================
+   6. LOOP
+   ============================================================ */
+let lastT = 0;
+function loop(now) {
+  const dt = Math.min(0.05, Math.max(0.001, (now - (lastT || now - 16)) / 1000));
+  lastT = now;
+  if (micOn && analyser) {
+    const level = analyzeMic();
+    vib += (Math.min(1, 0.15 + level * 2.6) - vib) * 0.12;
+  } else if (toneOn) {
+    vib += (0.55 - vib) * 0.06;
+  } else {
+    vib += (0.3 - vib) * 0.02;
+  }
+  stepSand(dt);
+  if (demoOn && now - demoT > 4200) {
+    demoT = now;
+    setFigure((figIdx + 1) % figCount());
+  }
+  if (autoRotate && now - lastTouch > 2600) {
+    vyaw += (0.22 - vyaw) * 0.02;
+  } else if (now - lastTouch > 2600) {
+    vyaw *= 0.94; vpitch *= 0.94;
+  }
+  yaw += vyaw * dt;
+  pitch = Math.max(0.12, Math.min(1.5, pitch + vpitch * dt));
+  if (now - lastTouch > 2600) vpitch *= 0.94;
+  renderFrame(now, dt);
+  requestAnimationFrame(loop);
+}
+
+/* ============================================================
+   7. INTERAZIONE
+   ============================================================ */
+const pointers = new Map();
+let pinchD0 = 0, dist0 = 0;
+canvas.addEventListener("pointerdown", e => {
+  canvas.setPointerCapture(e.pointerId);
+  pointers.set(e.pointerId, { x: e.clientX, y: e.clientY, sx: e.clientX, sy: e.clientY, moved: false });
+  lastTouch = performance.now();
+  vyaw = 0; vpitch = 0;
+  if (pointers.size === 2) {
+    const ps = [...pointers.values()];
+    pinchD0 = Math.hypot(ps[0].x - ps[1].x, ps[0].y - ps[1].y);
+    dist0 = dist;
+  }
+  canvas.classList.add("drag");
+});
+canvas.addEventListener("pointermove", e => {
+  const p = pointers.get(e.pointerId);
+  if (!p) return;
+  const dx = e.clientX - p.x, dy = e.clientY - p.y;
+  p.x = e.clientX; p.y = e.clientY;
+  if (Math.abs(e.clientX - p.sx) + Math.abs(e.clientY - p.sy) > 6) p.moved = true;
+  if (pointers.size === 1) {
+    yaw -= dx * 0.006;
+    pitch = Math.max(0.12, Math.min(1.5, pitch + dy * 0.005));
+    vyaw = -dx * 0.25; vpitch = dy * 0.2;
+  } else if (pointers.size === 2) {
+    const ps = [...pointers.values()];
+    const d = Math.hypot(ps[0].x - ps[1].x, ps[0].y - ps[1].y);
+    if (pinchD0 > 0) dist = Math.max(1.55, Math.min(5.5, dist0 * pinchD0 / Math.max(20, d)));
+  }
+  lastTouch = performance.now();
+});
+function endPointer(e) {
+  const p = pointers.get(e.pointerId);
+  pointers.delete(e.pointerId);
+  canvas.classList.remove("drag");
+  if (p && !p.moved && pointers.size === 0) {
+    const r = canvas.getBoundingClientRect();
+    const nx = (e.clientX - r.left) / r.width, ny = (e.clientY - r.top) / r.height;
+    if (MODE === "plate") {
+      const hit = rayHitPlaneY0(nx, ny);
+      if (hit) {
+        scatterAtPlate(CX + hit[0] / SCALEP * RAD, CY + hit[1] / SCALEP * RAD);
+        toast("✨ Sabbia scossa");
+      }
+    } else {
+      const hit = raySphereHit(nx, ny);
+      if (hit) {
+        scatterAtSphere(hit[0], hit[1]);
+        toast("✨ Impulso sulla sfera");
+      }
+    }
+  }
+  lastTouch = performance.now();
+}
+canvas.addEventListener("pointerup", endPointer);
+canvas.addEventListener("pointercancel", endPointer);
+canvas.addEventListener("wheel", e => {
+  e.preventDefault();
+  dist = Math.max(1.55, Math.min(5.5, dist + (e.deltaY > 0 ? 0.22 : -0.22)));
+  lastTouch = performance.now();
+}, { passive: false });
+
+function resize() {
+  const dpr = Math.min(2, window.devicePixelRatio || 1);
+  canvas.width = Math.round(canvas.clientWidth * dpr);
+  canvas.height = Math.round(canvas.clientHeight * dpr);
+}
+window.addEventListener("resize", resize);
+
+/* ============================================================
+   8. COMANDI
+   ============================================================ */
+function hudUpdate() {
+  if (!cur) return;
+  const f = Math.round(idxToFreq(figIdx));
+  $("hudMode").innerHTML = "<b>" + (MODE === "plate" ? "🌀 " : MODE === "solid" ? "🧊 " : "🔬 ") + curLabel + "</b> · " +
+    f + " Hz · " + noteName(f) + " · " + NP.toLocaleString("it-IT") + " granelli · v15";
+}
+$("freq").addEventListener("input", () => {
+  const f = sliderHz();
+  $("freqOut").textContent = Math.round(f) + " Hz · " + noteName(f);
+  setToneFreq(f);
+  setFigure(freqToIdx(f));
+});
+$("freqOut").textContent = Math.round(sliderHz()) + " Hz · " + noteName(sliderHz());
+
+const PRESETS = [
+  ["La", 110], ["La₂", 220], ["La₃", 440], ["La₄", 880],
+  ["2k", 2000], ["5k", 5000], ["10k", 10000], ["16k", 16000]
+];
+for (const [name, f] of PRESETS) {
+  const b = document.createElement("button");
+  b.className = "btn";
+  b.textContent = name;
+  b.addEventListener("click", () => {
+    $("freq").value = Math.round(1000 * Math.log(f / 20) / Math.log(1000));
+    $("freq").dispatchEvent(new Event("input"));
+    if (!toneOn) startTone(); else setToneFreq(f);
+    toast("♪ " + name + " · " + Math.round(f) + " Hz");
+  });
+  $("presets").appendChild(b);
+}
+
+$("bTone").addEventListener("click", () => { if (toneOn) { stopTone(); toast("⏹ Tono fermo"); } else startTone(); });
+$("bMic").addEventListener("click", () => { if (micOn) { stopMic(); toast("🎤 Mic spento"); } else startMic(); });
+$("bScatter").addEventListener("click", () => {
+  scatterActive();
+  if (MODE === "plate") for (let i = 0; i < NP; i++) hA[i] = 0.04;
+  toast("✨ Granelli ridistribuiti");
+});
+let demoOn = false, demoT = 0;
+$("bDemo").addEventListener("click", () => {
+  demoOn = !demoOn;
+  $("bDemo").classList.toggle("on", demoOn);
+  demoT = performance.now();
+  toast(demoOn ? "🎬 Demo: la figura cambia da sola" : "🎬 Demo fermata");
+});
+  $("bAuto").addEventListener("click", () => {
+  autoRotate = !autoRotate;
+  if (!autoRotate) { vyaw = 0; vpitch = 0; }
+  $("bAuto").classList.toggle("on", autoRotate);
+  toast(autoRotate ? "🔁 Auto-rotazione ATTIVA" : "🔒 Vista FISSA — ruota solo tu col dito");
+});
+$("bMode").addEventListener("click", () => {
+  MODE = MODE === "plate" ? "sphere" : MODE === "sphere" ? "solid" : "plate";
+  $("bMode").textContent = MODE === "plate" ? "🌀 Chladni 3D" : MODE === "sphere" ? "🔬 Reale" : "🧊 Solidi";
+  scatterActive();
+  const f = sliderHz();
+  setFigure(Math.min(figCount() - 1, freqToIdx(f)), true);
+  toast(MODE === "plate" ? "🌀 Chladni 3D: la sabbia crea profondità"
+    : MODE === "sphere" ? "🔬 Reale: modi sferici f ∝ √(l(l+1))"
+    : "🧊 Solidi: la sabbia costruisce i poliedri");
+});
+$("bTheme").addEventListener("click", () => {
+  themeIdx = (themeIdx + 1) % THEMES.length;
+  $("bTheme").textContent = "🎨 " + THEMES[themeIdx][0];
+});
+$("bDens").addEventListener("click", () => {
+  const i = (DENSITIES.indexOf(NP) + 1) % DENSITIES.length;
+  allocSand(DENSITIES[i]);
+  $("bDens").textContent = "⬤ " + (NP / 1000) + "k";
+  hudUpdate();
+});
+
+/* ============================================================
+   9. AVVIO
+   ============================================================ */
+$("bEnter").addEventListener("click", () => {
+  $("start").classList.add("hide");
+  try { ensureCtx(); } catch (e) {}
+  toast("Trascina per ruotare · la sabbia si accumula sui nodi e cresce");
+});
+
+initGL();
+allocSand(NP);
+setFigure(plateFreqToIdx(sliderHz()), true);
+resize();
+requestAnimationFrame(loop);
+</script>
+</body>
+</html>
