@@ -3,7 +3,7 @@
 <head>
 <meta charset="UTF-8" />
 <meta name="viewport" content="width=device-width, initial-scale=1.0, maximum-scale=1.0, user-scalable=no" />
-<title>✦ Sabbia Sonora 3D v17 — fuoco acqua fumo & vista frontale</title>
+<title>✦ Sabbia Sonora 3D v18 — fuoco, acqua e fumo REALI</title>
 <style>
   *{box-sizing:border-box; -webkit-tap-highlight-color:transparent}
   html,body{margin:0; height:100%; overflow:hidden; background:#03060e;
@@ -96,10 +96,10 @@
 </div>
 
 <div id="start">
-  <h1>✦ SABBIA SONORA 3D — v17</h1>
+  <h1>✦ SABBIA SONORA 3D — v18</h1>
   <p>LA SABBIA SI SPOSTA SUI NODI E CRESCRE IN PROFONDITÀ</p>
   <button id="bEnter">✦ &nbsp;E N T R A&nbsp; ✦</button>
-  <p class="tip">VERSIONE 17 — 🔥 fuoco 💧 acqua 💨 fumo · vista ferma al rilascio · 🎯 fronte · frequenze allineate<br>vista fissa · trascina col dito per ruotare · pinch/rotella per lo zoom<br>
+  <p class="tip">VERSIONE 18 — 🔥💧💨 ELEMENTI REALI con fisica propria · vista ferma · 🎯 fronte<br>vista fissa · trascina col dito per ruotare · pinch/rotella per lo zoom<br>
   🌀 Chladni 3D · 🔬 Reale (sfera piena di sabbia) · 🧊 Solidi (poliedri di sabbia)</p>
 </div>
 
@@ -696,6 +696,109 @@ function setTheme(i) {
   $("bTheme").textContent = "🎨 " + THEMES[i][0];
 }
 
+/* ============================================================
+   2B. ELEMENTI REALI: fuoco, acqua, fumo — particelle con fisica
+   ============================================================ */
+let elementOn = null; // null | "fire" | "water" | "smoke"
+const NE = 2400;
+let ePos = null, eVel = null, eLife = null, eMaxL = null, eSeed = null, eI = null;
+let eBufPos = null, eBufI = null;
+let eSpawnAcc = 0;
+const ECOL = {
+  fire:  [[0.55, 0.05, 0.00], [1.00, 0.88, 0.45]],
+  water: [[0.00, 0.15, 0.55], [0.75, 0.97, 1.00]],
+  smoke: [[0.10, 0.11, 0.13], [0.82, 0.83, 0.88]]
+};
+const EALPHA = { fire: 0.85, water: 0.75, smoke: 0.26 };
+
+function elementInit() {
+  ePos = new Float32Array(NE * 3);
+  eVel = new Float32Array(NE * 3);
+  eLife = new Float32Array(NE);
+  eMaxL = new Float32Array(NE);
+  eSeed = new Float32Array(NE);
+  eI = new Float32Array(NE);
+  eBufPos = gl.createBuffer();
+  gl.bindBuffer(gl.ARRAY_BUFFER, eBufPos);
+  gl.bufferData(gl.ARRAY_BUFFER, ePos, gl.DYNAMIC_DRAW);
+  eBufI = gl.createBuffer();
+  gl.bindBuffer(gl.ARRAY_BUFFER, eBufI);
+  gl.bufferData(gl.ARRAY_BUFFER, eI, gl.DYNAMIC_DRAW);
+  for (let i = 0; i < NE; i++) eSeed[i] = Math.random() * 6.283;
+}
+
+function spawnElement(i) {
+  /* le particelle nascono DALLA FIGURA (preferisce i grani più caldi/brillanti) */
+  let j = (Math.random() * NP) | 0;
+  if (elementOn === "fire") {
+    const k1 = (Math.random() * NP) | 0, k2 = (Math.random() * NP) | 0;
+    if (iData[k1] > iData[j]) j = k1;
+    if (iData[k2] > iData[j]) j = k2;
+  }
+  ePos[i * 3]     = posData[j * 3]     + (Math.random() - 0.5) * 0.03;
+  ePos[i * 3 + 1] = posData[j * 3 + 1] + (Math.random() - 0.5) * 0.03;
+  ePos[i * 3 + 2] = posData[j * 3 + 2] + (Math.random() - 0.5) * 0.03;
+  if (elementOn === "fire") {
+    eVel[i * 3] = (Math.random() - 0.5) * 0.12;
+    eVel[i * 3 + 1] = 0.25 + Math.random() * 0.35;
+    eVel[i * 3 + 2] = (Math.random() - 0.5) * 0.12;
+    eMaxL[i] = 0.55 + Math.random() * 0.7;
+  } else if (elementOn === "water") {
+    eVel[i * 3] = (Math.random() - 0.5) * 0.55;
+    eVel[i * 3 + 1] = 0.9 + Math.random() * 1.1;
+    eVel[i * 3 + 2] = (Math.random() - 0.5) * 0.55;
+    eMaxL[i] = 1.0 + Math.random() * 0.8;
+  } else {
+    eVel[i * 3] = (Math.random() - 0.5) * 0.2;
+    eVel[i * 3 + 1] = 0.15 + Math.random() * 0.2;
+    eVel[i * 3 + 2] = (Math.random() - 0.5) * 0.2;
+    eMaxL[i] = 1.6 + Math.random() * 1.6;
+  }
+  eLife[i] = eMaxL[i];
+}
+
+function updateElements(dt, t) {
+  const vibF = 0.3 + 0.7 * vib;
+  const rates = { fire: 2600, water: 1500, smoke: 1200 };
+  eSpawnAcc += (rates[elementOn] || 0) * vibF * dt;
+  for (let i = 0; i < NE; i++) {
+    if (eLife[i] > 0) {
+      eLife[i] -= dt;
+      const i3 = i * 3;
+      if (elementOn === "fire") {
+        /* galleggiamento + turbolenza da fiamma */
+        eVel[i3 + 1] += 1.5 * dt;
+        eVel[i3]     += Math.sin(t * 3.1 + eSeed[i]) * 0.9 * dt;
+        eVel[i3 + 2] += Math.cos(t * 2.7 + eSeed[i] * 1.7) * 0.9 * dt;
+        const dr = 1 - 1.1 * dt;
+        eVel[i3] *= dr; eVel[i3 + 1] *= dr; eVel[i3 + 2] *= dr;
+      } else if (elementOn === "water") {
+        /* gravità: l'acqua sale a fontana e ricade */
+        eVel[i3 + 1] -= 2.6 * dt;
+      } else {
+        /* fumo: risalita lenta + turbolenza larga */
+        eVel[i3 + 1] += 0.25 * dt;
+        eVel[i3]     += Math.sin(t * 1.3 + eSeed[i]) * 1.1 * dt;
+        eVel[i3 + 2] += Math.cos(t * 1.1 + eSeed[i] * 2.1) * 1.1 * dt;
+        const dr = 1 - 0.4 * dt;
+        eVel[i3] *= dr; eVel[i3 + 1] *= dr; eVel[i3 + 2] *= dr;
+      }
+      ePos[i3]     += eVel[i3] * dt;
+      ePos[i3 + 1] += eVel[i3 + 1] * dt;
+      ePos[i3 + 2] += eVel[i3 + 2] * dt;
+      eI[i] = Math.max(0, eLife[i] / eMaxL[i]);
+    } else if (eSpawnAcc >= 1) {
+      eSpawnAcc -= 1;
+      spawnElement(i);
+    }
+  }
+  eSpawnAcc = Math.min(eSpawnAcc, 40);
+  gl.bindBuffer(gl.ARRAY_BUFFER, eBufPos);
+  gl.bufferSubData(gl.ARRAY_BUFFER, 0, ePos);
+  gl.bindBuffer(gl.ARRAY_BUFFER, eBufI);
+  gl.bufferSubData(gl.ARRAY_BUFFER, 0, eI);
+}
+
 function makeSandBuffers() {
   posData = new Float32Array(NP * 3);
   iData = new Float32Array(NP);
@@ -1049,6 +1152,26 @@ function renderFrame(now, dt) {
   };
   drawPass(30, 0.07);
   drawPass(12, 0.55);
+
+  /* ELEMENTI REALI: pass particellare dedicato */
+  if (elementOn) {
+    if (!eBufPos) elementInit();
+    updateElements(dt, t);
+    const ec = ECOL[elementOn];
+    gl.useProgram(pProg.prog);
+    gl.uniformMatrix4fv(pProg.uMVP, false, mvp);
+    gl.uniform1f(pProg.uSize, elementOn === "smoke" ? 22 : 15);
+    gl.uniform3f(pProg.uColA, ec[0][0], ec[0][1], ec[0][2]);
+    gl.uniform3f(pProg.uColB, ec[1][0], ec[1][1], ec[1][2]);
+    gl.uniform1f(pProg.uAlpha, EALPHA[elementOn] * flick);
+    gl.bindBuffer(gl.ARRAY_BUFFER, eBufPos);
+    gl.enableVertexAttribArray(pProg.aPos);
+    gl.vertexAttribPointer(pProg.aPos, 3, gl.FLOAT, false, 0, 0);
+    gl.bindBuffer(gl.ARRAY_BUFFER, eBufI);
+    gl.enableVertexAttribArray(pProg.aI);
+    gl.vertexAttribPointer(pProg.aI, 1, gl.FLOAT, false, 0, 0);
+    gl.drawArrays(gl.POINTS, 0, NE);
+  }
 }
 
 /* ============================================================
@@ -1164,7 +1287,7 @@ function hudUpdate() {
   if (!cur) return;
   const f = Math.round(displayFreq);
   $("hudMode").innerHTML = "<b>" + (MODE === "plate" ? "🌀 " : MODE === "solid" ? "🧊 " : "🔬 ") + curLabel + "</b> · " +
-    f + " Hz · " + noteName(f) + " · " + NP.toLocaleString("it-IT") + " granelli · v17";
+    f + " Hz · " + noteName(f) + " · " + NP.toLocaleString("it-IT") + " granelli · v18";
 }
 $("freq").addEventListener("input", () => {
   const f = sliderHz();
@@ -1222,11 +1345,21 @@ $("bFront").addEventListener("click", () => {
   lastTouch = performance.now();
   toast("🎯 Vista frontale ripristinata");
 });
-const ELEMS = [["bFire", 5, "🔥 Fuoco"], ["bWater", 6, "💧 Acqua"], ["bSmoke", 7, "💨 Fumo"]];
-for (const [id, ti, nome] of ELEMS) {
+const ELEMS = [["bFire", 5, "fire", "🔥 Fuoco"], ["bWater", 6, "water", "💧 Acqua"], ["bSmoke", 7, "smoke", "💨 Fumo"]];
+for (const [id, ti, el, nome] of ELEMS) {
   $(id).addEventListener("click", () => {
-    setTheme(ti);
-    toast(nome + " — elemento attivo");
+    if (elementOn === el) {
+      elementOn = null;
+      $(id).classList.remove("on");
+      toast(nome + " spento");
+    } else {
+      ["bFire", "bWater", "bSmoke"].forEach(x => $(x).classList.remove("on"));
+      setTheme(ti);
+      if (eLife) eLife.fill(0);
+      elementOn = el;
+      $(id).classList.add("on");
+      toast(nome + " REALE: particelle con fisica propria");
+    }
   });
 }
 $("bScatter").addEventListener("click", () => {
