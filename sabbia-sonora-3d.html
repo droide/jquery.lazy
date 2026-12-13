@@ -3,7 +3,7 @@
 <head>
 <meta charset="UTF-8" />
 <meta name="viewport" content="width=device-width, initial-scale=1.0, maximum-scale=1.0, user-scalable=no" />
-<title>✦ Sabbia Sonora 3D v16 — musica, mic e rosoni</title>
+<title>✦ Sabbia Sonora 3D v17 — fuoco acqua fumo & vista frontale</title>
 <style>
   *{box-sizing:border-box; -webkit-tap-highlight-color:transparent}
   html,body{margin:0; height:100%; overflow:hidden; background:#03060e;
@@ -82,18 +82,24 @@
   </div>
   <div class="row" id="presets"></div>
   <div class="row">
+    <button class="btn" id="bFront">🎯 Fronte</button>
     <button class="btn" id="bAuto">🔁 Auto</button>
     <button class="btn" id="bMode">🌀 Chladni 3D</button>
     <button class="btn" id="bTheme">🎨 Ciano</button>
     <button class="btn" id="bDens">⬤ 20k</button>
   </div>
+  <div class="row">
+    <button class="btn" id="bFire">🔥 Fuoco</button>
+    <button class="btn" id="bWater">💧 Acqua</button>
+    <button class="btn" id="bSmoke">💨 Fumo</button>
+  </div>
 </div>
 
 <div id="start">
-  <h1>✦ SABBIA SONORA 3D — v16</h1>
+  <h1>✦ SABBIA SONORA 3D — v17</h1>
   <p>LA SABBIA SI SPOSTA SUI NODI E CRESCRE IN PROFONDITÀ</p>
   <button id="bEnter">✦ &nbsp;E N T R A&nbsp; ✦</button>
-  <p class="tip">VERSIONE 16 — 📁 la TUA musica guida la sabbia · 🎤 nota rilevata live · 🌹 rosoni<br>vista fissa · trascina col dito per ruotare · pinch/rotella per lo zoom<br>
+  <p class="tip">VERSIONE 17 — 🔥 fuoco 💧 acqua 💨 fumo · vista ferma al rilascio · 🎯 fronte · frequenze allineate<br>vista fissa · trascina col dito per ruotare · pinch/rotella per lo zoom<br>
   🌀 Chladni 3D · 🔬 Reale (sfera piena di sabbia) · 🧊 Solidi (poliedri di sabbia)</p>
 </div>
 
@@ -673,14 +679,22 @@ function program(vs, fs, attribs, uniforms) {
   return o;
 }
 
+/* [nome, colore profondo, colore chiaro, wobAmperzza, wobVelocità, risalita] */
 const THEMES = [
-  ["Ciano",    [0.10, 0.45, 1.00], [0.75, 1.00, 1.00]],
-  ["Oro",      [1.00, 0.42, 0.08], [1.00, 0.96, 0.62]],
-  ["Magenta",  [0.75, 0.10, 0.60], [1.00, 0.62, 0.95]],
-  ["Smeraldo", [0.05, 0.55, 0.30], [0.72, 1.00, 0.80]],
-  ["Ghiaccio", [0.18, 0.32, 0.95], [0.92, 0.97, 1.00]]
+  ["Ciano",    [0.10, 0.45, 1.00], [0.75, 1.00, 1.00], 0.004, 21, 0],
+  ["Oro",      [1.00, 0.42, 0.08], [1.00, 0.96, 0.62], 0.004, 19, 0],
+  ["Magenta",  [0.75, 0.10, 0.60], [1.00, 0.62, 0.95], 0.004, 23, 0],
+  ["Smeraldo", [0.05, 0.55, 0.30], [0.72, 1.00, 0.80], 0.004, 21, 0],
+  ["Ghiaccio", [0.18, 0.32, 0.95], [0.92, 0.97, 1.00], 0.003, 17, 0],
+  ["Fuoco",    [1.00, 0.22, 0.02], [1.00, 0.83, 0.28], 0.006, 31, 0.10],
+  ["Acqua",    [0.00, 0.32, 0.95], [0.55, 0.95, 1.00], 0.005, 12, -0.03],
+  ["Fumo",     [0.34, 0.37, 0.45], [0.93, 0.94, 0.98], 0.011, 7, 0.04]
 ];
 let themeIdx = 0;
+function setTheme(i) {
+  themeIdx = i;
+  $("bTheme").textContent = "🎨 " + THEMES[i][0];
+}
 
 function makeSandBuffers() {
   posData = new Float32Array(NP * 3);
@@ -929,6 +943,7 @@ function analyzeMic() {
     if (freqData[i] > bestVal) { bestVal = freqData[i]; best = i; }
   }
   const domFreq = bestVal > 45 ? best * binHz : 0;
+  if (domFreq > 0) displayFreq = domFreq;
   const mn = $("micNote");
   if (domFreq > 0) mn.textContent = (fileOn ? "📁 " : "🎤 ") + Math.round(domFreq) + " Hz · " + noteName(domFreq);
   else mn.textContent = (fileOn ? "📁 musica · " : "🎤 ") + "in ascolto…";
@@ -954,13 +969,15 @@ function renderFrame(now, dt) {
   const PR = prev && w < 1 ? prev.R : null;
   const PE = prev && w < 1 ? prev.E : null;
   const flick = 0.92 + 0.05 * Math.sin(t * 37) + 0.03 * Math.sin(t * 8.3);
+  const TH = THEMES[themeIdx];
+  const wb = TH[3], ws = TH[4], rise = TH[5] || 0;
 
   if (MODE === "plate") {
     const lift = HMAX * (0.55 + 0.45 * vib);
     const vthick = 0.22 + 0.10 * vib;
     for (let i = 0; i < NP; i++) {
       posData[i * 3]     = (sX[i] - CX) / RAD * SCALEP;
-      posData[i * 3 + 1] = (sRho[i] * 2 - 1) * vthick + hA[i] * lift;
+      posData[i * 3 + 1] = (sRho[i] * 2 - 1) * vthick + hA[i] * lift + rise * (0.5 + 0.5 * vib);
       posData[i * 3 + 2] = (sY[i] - CY) / RAD * SCALEP;
       const mv = PM ? samplePlate(PM, sX[i], sY[i]) * (1 - w) + samplePlate(CM, sX[i], sY[i]) * w
                     : samplePlate(CM, sX[i], sY[i]);
@@ -976,9 +993,9 @@ function renderFrame(now, dt) {
       const ph = sU[i] / FW * Math.PI * 2;
       const st = Math.sin(th), ct = Math.cos(th);
       const yv = PYv ? sampleField(sU[i], sV[i], CYv, PYv) : samplePlateField(CYv, sU[i], sV[i]);
-      const r = sRho[i] * (1 + amp * yv) * breathe * 0.78 + 0.004 * Math.sin(t * 21 + i * 2.39996);
+      const r = sRho[i] * (1 + amp * yv) * breathe * 0.78 + wb * Math.sin(t * ws + i * 2.39996);
       posData[i * 3]     = st * Math.cos(ph) * r;
-      posData[i * 3 + 1] = ct * r;
+      posData[i * 3 + 1] = ct * r + rise * (0.5 + 0.5 * vib);
       posData[i * 3 + 2] = st * Math.sin(ph) * r;
       const aa = Math.min(1, Math.abs(yv) * 1.3);
       const node = 1 - aa;
@@ -993,9 +1010,9 @@ function renderFrame(now, dt) {
       const rv = PR ? sampleField(sU[i], sV[i], CR, PR) : samplePlateField(CR, sU[i], sV[i]);
       const ev = PE ? sampleField(sU[i], sV[i], CE, PE) : samplePlateField(CE, sU[i], sV[i]);
       const fill = 0.22 + 0.78 * sRho[i];
-      const r = rv * fill * 0.78 * breathe * (1 + 0.04 * ev) + 0.003 * Math.sin(t * 23 + i * 2.39996);
+      const r = rv * fill * 0.78 * breathe * (1 + 0.04 * ev) + wb * Math.sin(t * ws + i * 2.39996);
       posData[i * 3]     = st * Math.cos(ph) * r;
-      posData[i * 3 + 1] = ct * r;
+      posData[i * 3 + 1] = ct * r + rise * (0.5 + 0.5 * vib);
       posData[i * 3 + 2] = st * Math.sin(ph) * r;
       iData[i] = Math.min(1.4, 0.16 + 0.84 * ev * ev + 0.05 * Math.sin(t * 7 + i * 1.7));
     }
@@ -1121,6 +1138,7 @@ function endPointer(e) {
       }
     }
   }
+  if (pointers.size === 0) { vyaw = 0; vpitch = 0; }
   lastTouch = performance.now();
 }
 canvas.addEventListener("pointerup", endPointer);
@@ -1141,17 +1159,20 @@ window.addEventListener("resize", resize);
 /* ============================================================
    8. COMANDI
    ============================================================ */
+let displayFreq = 158.9;
 function hudUpdate() {
   if (!cur) return;
-  const f = Math.round(idxToFreq(figIdx));
+  const f = Math.round(displayFreq);
   $("hudMode").innerHTML = "<b>" + (MODE === "plate" ? "🌀 " : MODE === "solid" ? "🧊 " : "🔬 ") + curLabel + "</b> · " +
-    f + " Hz · " + noteName(f) + " · " + NP.toLocaleString("it-IT") + " granelli · v16";
+    f + " Hz · " + noteName(f) + " · " + NP.toLocaleString("it-IT") + " granelli · v17";
 }
 $("freq").addEventListener("input", () => {
   const f = sliderHz();
+  displayFreq = f;
   $("freqOut").textContent = Math.round(f) + " Hz · " + noteName(f);
   setToneFreq(f);
   setFigure(freqToIdx(f));
+  hudUpdate();
 });
 $("freqOut").textContent = Math.round(sliderHz()) + " Hz · " + noteName(sliderHz());
 
@@ -1195,6 +1216,19 @@ $("fileIn").addEventListener("change", (e) => {
   if (f) startFile(f);
   e.target.value = "";
 });
+$("bFront").addEventListener("click", () => {
+  yaw = 0.7; pitch = 0.82; dist = 2.7;
+  vyaw = 0; vpitch = 0;
+  lastTouch = performance.now();
+  toast("🎯 Vista frontale ripristinata");
+});
+const ELEMS = [["bFire", 5, "🔥 Fuoco"], ["bWater", 6, "💧 Acqua"], ["bSmoke", 7, "💨 Fumo"]];
+for (const [id, ti, nome] of ELEMS) {
+  $(id).addEventListener("click", () => {
+    setTheme(ti);
+    toast(nome + " — elemento attivo");
+  });
+}
 $("bScatter").addEventListener("click", () => {
   scatterActive();
   if (MODE === "plate") for (let i = 0; i < NP; i++) hA[i] = 0.04;
@@ -1224,8 +1258,7 @@ $("bMode").addEventListener("click", () => {
     : "🧊 Solidi: la sabbia costruisce i poliedri");
 });
 $("bTheme").addEventListener("click", () => {
-  themeIdx = (themeIdx + 1) % THEMES.length;
-  $("bTheme").textContent = "🎨 " + THEMES[themeIdx][0];
+  setTheme((themeIdx + 1) % THEMES.length);
 });
 $("bDens").addEventListener("click", () => {
   const i = (DENSITIES.indexOf(NP) + 1) % DENSITIES.length;
