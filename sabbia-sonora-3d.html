@@ -3,7 +3,7 @@
 <head>
 <meta charset="UTF-8" />
 <meta name="viewport" content="width=device-width, initial-scale=1.0, maximum-scale=1.0, user-scalable=no" />
-<title>✦ Sabbia Sonora 3D v15 — la sabbia si sposta, non si rigenera</title>
+<title>✦ Sabbia Sonora 3D v16 — musica, mic e rosoni</title>
 <style>
   *{box-sizing:border-box; -webkit-tap-highlight-color:transparent}
   html,body{margin:0; height:100%; overflow:hidden; background:#03060e;
@@ -18,6 +18,8 @@
   #hudMode{font-size:15px; letter-spacing:1.5px; color:#9fdcff; opacity:.85;
     text-shadow:0 0 14px rgba(80,190,255,.6)}
   #hudMode b{color:#eaf7ff}
+  #micNote{display:block; font-size:12.5px; letter-spacing:1px; color:#ffd479;
+    opacity:.92; text-shadow:0 0 12px rgba(255,190,80,.55); margin-top:3px}
 
   #toast{position:fixed; top:44px; left:0; right:0; text-align:center; z-index:3; pointer-events:none;
     font-size:12.5px; color:#ffd9a0; opacity:0; transition:opacity .4s; text-shadow:0 1px 6px #000}
@@ -61,13 +63,15 @@
 <div id="bg"></div>
 <canvas id="gl"></canvas>
 
-<div id="hud"><span id="hudMode"></span></div>
+<div id="hud"><span id="hudMode"></span><span id="micNote"></span></div>
+<input type="file" id="fileIn" accept="audio/*" style="display:none">
 <div id="toast"></div>
 
 <div id="panel">
   <div class="row">
     <button class="btn" id="bTone">▶ Tono</button>
     <button class="btn" id="bMic">🎤 Mic</button>
+    <button class="btn" id="bFile">📁 File</button>
     <button class="btn" id="bScatter">✨ Impulso</button>
     <button class="btn" id="bDemo">🎬 Demo</button>
   </div>
@@ -86,10 +90,10 @@
 </div>
 
 <div id="start">
-  <h1>✦ SABBIA SONORA 3D — v15</h1>
+  <h1>✦ SABBIA SONORA 3D — v16</h1>
   <p>LA SABBIA SI SPOSTA SUI NODI E CRESCRE IN PROFONDITÀ</p>
   <button id="bEnter">✦ &nbsp;E N T R A&nbsp; ✦</button>
-  <p class="tip">VERSIONE 15 — al cambio frequenza la sabbia SI SPOSTA, senza rigenerarsi<br>vista fissa · trascina col dito per ruotare · pinch/rotella per lo zoom<br>
+  <p class="tip">VERSIONE 16 — 📁 la TUA musica guida la sabbia · 🎤 nota rilevata live · 🌹 rosoni<br>vista fissa · trascina col dito per ruotare · pinch/rotella per lo zoom<br>
   🌀 Chladni 3D · 🔬 Reale (sfera piena di sabbia) · 🧊 Solidi (poliedri di sabbia)</p>
 </div>
 
@@ -825,6 +829,7 @@ function raySphereHit(nx, ny) {
 let actx = null, analyser = null, freqData = null;
 let osc = null, oscGain = null, micStream = null, micSrc = null;
 let toneOn = false, micOn = false;
+let fileOn = false, fileURL = null, fileEl = null, fileSrc = null;
 let micCand = -1, micCandT = 0;
 
 function ensureCtx() {
@@ -862,6 +867,7 @@ function stopTone() {
 }
 async function startMic() {
   stopTone();
+  stopFile();
   try {
     ensureCtx();
     if (!navigator.mediaDevices || !navigator.mediaDevices.getUserMedia) throw new Error("navigatore non supportato");
@@ -879,6 +885,36 @@ function stopMic() {
   if (micStream) { micStream.getTracks().forEach(t => t.stop()); micStream = null; }
   micOn = false;
   $("bMic").classList.remove("on");
+  $("micNote").textContent = "";
+}
+function startFile(file) {
+  ensureCtx();
+  stopMic(); stopTone(); stopFile();
+  try {
+    fileURL = URL.createObjectURL(file);
+    fileEl = new Audio();
+    fileEl.src = fileURL;
+    fileEl.loop = true;
+    fileSrc = actx.createMediaElementSource(fileEl);
+    fileSrc.connect(analyser);
+    fileSrc.connect(actx.destination);
+    const p = fileEl.play();
+    if (p && p.catch) p.catch(() => {});
+    fileOn = true;
+    $("bFile").classList.add("on");
+    toast("📁 " + (file.name || "musica") + " — la musica sceglie la figura");
+  } catch (e) {
+    stopFile();
+    toast("📁 Impossibile riprodurre il file");
+  }
+}
+function stopFile() {
+  if (fileEl) { try { fileEl.pause(); } catch (e) {} fileEl = null; }
+  if (fileSrc) { try { fileSrc.disconnect(); } catch (e) {} fileSrc = null; }
+  if (fileURL) { try { URL.revokeObjectURL(fileURL); } catch (e) {} fileURL = null; }
+  fileOn = false;
+  $("bFile").classList.remove("on");
+  $("micNote").textContent = "";
 }
 function analyzeMic() {
   analyser.getByteFrequencyData(freqData);
@@ -893,6 +929,9 @@ function analyzeMic() {
     if (freqData[i] > bestVal) { bestVal = freqData[i]; best = i; }
   }
   const domFreq = bestVal > 45 ? best * binHz : 0;
+  const mn = $("micNote");
+  if (domFreq > 0) mn.textContent = (fileOn ? "📁 " : "🎤 ") + Math.round(domFreq) + " Hz · " + noteName(domFreq);
+  else mn.textContent = (fileOn ? "📁 musica · " : "🎤 ") + "in ascolto…";
   if (domFreq > 0) {
     const wanted = freqToIdx(domFreq);
     const now = performance.now();
@@ -1002,7 +1041,7 @@ let lastT = 0;
 function loop(now) {
   const dt = Math.min(0.05, Math.max(0.001, (now - (lastT || now - 16)) / 1000));
   lastT = now;
-  if (micOn && analyser) {
+  if ((micOn || fileOn) && analyser) {
     const level = analyzeMic();
     vib += (Math.min(1, 0.15 + level * 2.6) - vib) * 0.12;
   } else if (toneOn) {
@@ -1106,7 +1145,7 @@ function hudUpdate() {
   if (!cur) return;
   const f = Math.round(idxToFreq(figIdx));
   $("hudMode").innerHTML = "<b>" + (MODE === "plate" ? "🌀 " : MODE === "solid" ? "🧊 " : "🔬 ") + curLabel + "</b> · " +
-    f + " Hz · " + noteName(f) + " · " + NP.toLocaleString("it-IT") + " granelli · v15";
+    f + " Hz · " + noteName(f) + " · " + NP.toLocaleString("it-IT") + " granelli · v16";
 }
 $("freq").addEventListener("input", () => {
   const f = sliderHz();
@@ -1133,8 +1172,29 @@ for (const [name, f] of PRESETS) {
   $("presets").appendChild(b);
 }
 
+/* 🌹 Rosoni / mandala: modo Chladni (m,n) — m = numero di petali */
+const MANDALAS = [["🌹6", 19], ["🌹8", 17], ["🌹9", 20], ["🌹10", 23]];
+for (const [name, idx] of MANDALAS) {
+  const b = document.createElement("button");
+  b.className = "btn";
+  b.textContent = name;
+  b.addEventListener("click", () => {
+    $("freq").value = Math.round(1000 * idx / (PLATE_MODES.length - 1));
+    $("freq").dispatchEvent(new Event("input"));
+    if (!toneOn) startTone(); else setToneFreq(sliderHz());
+    toast(name + " Rosone: " + PLATE_MODES[idx][0] + " petali · " + PLATE_MODES[idx][1] + " anelli");
+  });
+  $("presets").appendChild(b);
+}
+
 $("bTone").addEventListener("click", () => { if (toneOn) { stopTone(); toast("⏹ Tono fermo"); } else startTone(); });
 $("bMic").addEventListener("click", () => { if (micOn) { stopMic(); toast("🎤 Mic spento"); } else startMic(); });
+$("bFile").addEventListener("click", () => { if (fileOn) { stopFile(); toast("📁 File fermato"); } else $("fileIn").click(); });
+$("fileIn").addEventListener("change", (e) => {
+  const f = e.target.files && e.target.files[0];
+  if (f) startFile(f);
+  e.target.value = "";
+});
 $("bScatter").addEventListener("click", () => {
   scatterActive();
   if (MODE === "plate") for (let i = 0; i < NP; i++) hA[i] = 0.04;
