@@ -3,7 +3,7 @@
 <head>
 <meta charset="UTF-8" />
 <meta name="viewport" content="width=device-width, initial-scale=1.0, maximum-scale=1.0, user-scalable=no" />
-<title>✦ Sabbia Sonora 3D v20 — fiamme continue, getto e nubi volumetriche</title>
+<title>✦ Sabbia Sonora 3D v21 — elementi volumetrici a piena scala</title>
 <style>
   *{box-sizing:border-box; -webkit-tap-highlight-color:transparent}
   html,body{margin:0; height:100%; overflow:hidden; background:#03060e;
@@ -96,10 +96,10 @@
 </div>
 
 <div id="start">
-  <h1>✦ SABBIA SONORA 3D — v20</h1>
+  <h1>✦ SABBIA SONORA 3D — v21</h1>
   <p>LA SABBIA SI SPOSTA SUI NODI E CRESCRE IN PROFONDITÀ</p>
   <button id="bEnter">✦ &nbsp;E N T R A&nbsp; ✦</button>
-  <p class="tip">VERSIONE 20 — 🔥💧💨 ELEMENTI REALI con fisica propria · vista ferma · 🎯 fronte<br>vista fissa · trascina col dito per ruotare · pinch/rotella per lo zoom<br>
+  <p class="tip">VERSIONE 21 — 🔥💧💨 ELEMENTI REALI con fisica propria · vista ferma · 🎯 fronte<br>vista fissa · trascina col dito per ruotare · pinch/rotella per lo zoom<br>
   🌀 Chladni 3D · 🔬 Reale (sfera piena di sabbia) · 🧊 Solidi (poliedri di sabbia)</p>
 </div>
 
@@ -764,8 +764,8 @@ function spawnElement(i, t) {
     eVel[i * 3] = (Math.random() - 0.5) * 0.25;
     eVel[i * 3 + 1] = 0.45 + Math.random() * 0.55;
     eVel[i * 3 + 2] = (Math.random() - 0.5) * 0.25;
-    eMaxL[i] = 0.7 + Math.random() * 0.7;
-    eBase[i] = 14 + Math.random() * 12;
+    eMaxL[i] = 0.8 + Math.random() * 0.8;
+    eBase[i] = 18 + Math.random() * 14;
   } else if (elementOn === "water") {
     /* getto: via verso l'esterno dall'ugello + forte spinta in alto */
     const dx = posData[j * 3], dz = posData[j * 3 + 2];
@@ -780,8 +780,8 @@ function spawnElement(i, t) {
     eVel[i * 3] = (Math.random() - 0.5) * 0.22;
     eVel[i * 3 + 1] = 0.2 + Math.random() * 0.25;
     eVel[i * 3 + 2] = (Math.random() - 0.5) * 0.22;
-    eMaxL[i] = 2.2 + Math.random() * 2.0;
-    eBase[i] = 30 + Math.random() * 24;
+    eMaxL[i] = 2.4 + Math.random() * 2.2;
+    eBase[i] = 38 + Math.random() * 30;
   }
   eLife[i] = eMaxL[i];
   eSize[i] = eBase[i];
@@ -789,8 +789,8 @@ function spawnElement(i, t) {
 
 function updateElements(dt, t) {
   const vibF = 0.3 + 0.7 * vib;
-  const rates = { fire: 6500, water: 3000, smoke: 2600 };
-  const grow = elementOn === "fire" ? 1.3 : elementOn === "water" ? 0.15 : 2.2;
+  const rates = { fire: 6500, water: 3000, smoke: 3200 };
+  const grow = elementOn === "fire" ? 1.6 : elementOn === "water" ? 0.15 : 2.4;
   eSpawnAcc += (rates[elementOn] || 0) * vibF * dt;
   for (let i = 0; i < NE; i++) {
     if (eLife[i] > 0) {
@@ -874,12 +874,12 @@ function initGL() {
       ["aPos", "aI"], ["uMVP", "uSize", "uColA", "uColB", "uAlpha"]);
     eProg = program(
       "attribute vec3 aPos; attribute float aI; attribute float aSize;" +
-      "uniform mat4 uMVP; varying float vI;" +
+      "uniform mat4 uMVP; uniform float uScale; varying float vI;" +
       "void main(){" +
       "  vI = aI;" +
       "  vec4 cp = uMVP * vec4(aPos, 1.0);" +
       "  gl_Position = cp;" +
-      "  gl_PointSize = clamp(aSize / max(cp.w, 0.2), 1.0, 96.0); }",
+      "  gl_PointSize = clamp(aSize * uScale / max(cp.w, 0.2), 1.0, 220.0); }",
       "precision mediump float;" +
       "uniform vec3 uColA; uniform vec3 uColB; uniform float uAlpha; varying float vI;" +
       "void main(){" +
@@ -887,7 +887,7 @@ function initGL() {
       "  float a = exp(-d * d * 5.0);" +
       "  vec3 col = mix(uColA, uColB, vI);" +
       "  gl_FragColor = vec4(col * a * uAlpha, 1.0); }",
-      ["aPos", "aI", "aSize"], ["uMVP", "uColA", "uColB", "uAlpha"]);
+      ["aPos", "aI", "aSize"], ["uMVP", "uScale", "uColA", "uColB", "uAlpha"]);
     makeSandBuffers();
     glOK = true;
   } catch (e) {
@@ -1218,6 +1218,7 @@ function renderFrame(now, dt) {
     const ec = ECOL[elementOn];
     gl.useProgram(eProg.prog);
     gl.uniformMatrix4fv(eProg.uMVP, false, mvp);
+    gl.uniform1f(eProg.uScale, Math.max(1, canvas.height / 500));
     gl.uniform3f(eProg.uColA, ec[0][0], ec[0][1], ec[0][2]);
     gl.uniform3f(eProg.uColB, ec[1][0], ec[1][1], ec[1][2]);
     gl.uniform1f(eProg.uAlpha, EALPHA[elementOn] * flick);
@@ -1347,7 +1348,7 @@ function hudUpdate() {
   if (!cur) return;
   const f = Math.round(displayFreq);
   $("hudMode").innerHTML = "<b>" + (MODE === "plate" ? "🌀 " : MODE === "solid" ? "🧊 " : "🔬 ") + curLabel + "</b> · " +
-    f + " Hz · " + noteName(f) + " · " + NP.toLocaleString("it-IT") + " granelli · v20";
+    f + " Hz · " + noteName(f) + " · " + NP.toLocaleString("it-IT") + " granelli · v21";
 }
 $("freq").addEventListener("input", () => {
   const f = sliderHz();
