@@ -3,7 +3,7 @@
 <head>
 <meta charset="UTF-8" />
 <meta name="viewport" content="width=device-width, initial-scale=1.0, maximum-scale=1.0, user-scalable=no" />
-<title>✦ Sabbia Sonora 3D v21 — elementi volumetrici a piena scala</title>
+<title>✦ Sabbia Sonora 3D v22 — scie e lingue continue (quad billboard)</title>
 <style>
   *{box-sizing:border-box; -webkit-tap-highlight-color:transparent}
   html,body{margin:0; height:100%; overflow:hidden; background:#03060e;
@@ -96,10 +96,10 @@
 </div>
 
 <div id="start">
-  <h1>✦ SABBIA SONORA 3D — v21</h1>
+  <h1>✦ SABBIA SONORA 3D — v22</h1>
   <p>LA SABBIA SI SPOSTA SUI NODI E CRESCRE IN PROFONDITÀ</p>
   <button id="bEnter">✦ &nbsp;E N T R A&nbsp; ✦</button>
-  <p class="tip">VERSIONE 21 — 🔥💧💨 ELEMENTI REALI con fisica propria · vista ferma · 🎯 fronte<br>vista fissa · trascina col dito per ruotare · pinch/rotella per lo zoom<br>
+  <p class="tip">VERSIONE 22 — 🔥💧💨 ELEMENTI REALI con fisica propria · vista ferma · 🎯 fronte<br>vista fissa · trascina col dito per ruotare · pinch/rotella per lo zoom<br>
   🌀 Chladni 3D · 🔬 Reale (sfera piena di sabbia) · 🧊 Solidi (poliedri di sabbia)</p>
 </div>
 
@@ -657,7 +657,7 @@ function stepSand(dt) {
 const canvas = $("gl");
 let gl = null, glOK = false;
 let pProg = null;
-let eProg = null;
+let qProg = null;
 let sandBufPos = null, sandBufI = null;
 let posData = null, iData = null;
 const SCALEP = 0.9, HMAX = 0.62;
@@ -704,7 +704,8 @@ let elementOn = null; // null | "fire" | "water" | "smoke"
 const NE = 7000;
 let ePos = null, eVel = null, eLife = null, eMaxL = null, eSeed = null, eI = null;
 let eSize = null, eBase = null;
-let eBufPos = null, eBufI = null, eBufSize = null;
+let qBufPos = null, qBufUV = null, qBufI = null;
+let qPosA = null, qIA = null;
 let eSpawnAcc = 0;
 let eNozT = -9, eNozJ = 0; /* ugello dell'acqua: grano fisso per ~1.5 s */
 const ECOL = {
@@ -712,7 +713,7 @@ const ECOL = {
   water: [[0.00, 0.15, 0.55], [0.75, 0.97, 1.00]],
   smoke: [[0.10, 0.11, 0.13], [0.82, 0.83, 0.88]]
 };
-const EALPHA = { fire: 0.5, water: 0.55, smoke: 0.16 };
+const EALPHA = { fire: 0.55, water: 0.6, smoke: 0.2 };
 
 function elementInit() {
   ePos = new Float32Array(NE * 3);
@@ -723,15 +724,23 @@ function elementInit() {
   eI = new Float32Array(NE);
   eSize = new Float32Array(NE);
   eBase = new Float32Array(NE);
-  eBufPos = gl.createBuffer();
-  gl.bindBuffer(gl.ARRAY_BUFFER, eBufPos);
-  gl.bufferData(gl.ARRAY_BUFFER, ePos, gl.DYNAMIC_DRAW);
-  eBufI = gl.createBuffer();
-  gl.bindBuffer(gl.ARRAY_BUFFER, eBufI);
-  gl.bufferData(gl.ARRAY_BUFFER, eI, gl.DYNAMIC_DRAW);
-  eBufSize = gl.createBuffer();
-  gl.bindBuffer(gl.ARRAY_BUFFER, eBufSize);
-  gl.bufferData(gl.ARRAY_BUFFER, eSize, gl.DYNAMIC_DRAW);
+  qPosA = new Float32Array(NE * 6 * 3);
+  qIA = new Float32Array(NE * 6);
+  qBufPos = gl.createBuffer();
+  gl.bindBuffer(gl.ARRAY_BUFFER, qBufPos);
+  gl.bufferData(gl.ARRAY_BUFFER, qPosA, gl.DYNAMIC_DRAW);
+  const qUVA = new Float32Array(NE * 6 * 2);
+  for (let i = 0; i < NE; i++) {
+    const q = i * 12;
+    qUVA[q]=0; qUVA[q+1]=0;  qUVA[q+2]=1; qUVA[q+3]=0;  qUVA[q+4]=1; qUVA[q+5]=1;
+    qUVA[q+6]=0; qUVA[q+7]=0; qUVA[q+8]=1; qUVA[q+9]=1; qUVA[q+10]=0; qUVA[q+11]=1;
+  }
+  qBufUV = gl.createBuffer();
+  gl.bindBuffer(gl.ARRAY_BUFFER, qBufUV);
+  gl.bufferData(gl.ARRAY_BUFFER, qUVA, gl.STATIC_DRAW);
+  qBufI = gl.createBuffer();
+  gl.bindBuffer(gl.ARRAY_BUFFER, qBufI);
+  gl.bufferData(gl.ARRAY_BUFFER, qIA, gl.DYNAMIC_DRAW);
   for (let i = 0; i < NE; i++) eSeed[i] = Math.random() * 6.283;
 }
 
@@ -765,7 +774,7 @@ function spawnElement(i, t) {
     eVel[i * 3 + 1] = 0.45 + Math.random() * 0.55;
     eVel[i * 3 + 2] = (Math.random() - 0.5) * 0.25;
     eMaxL[i] = 0.8 + Math.random() * 0.8;
-    eBase[i] = 18 + Math.random() * 14;
+    eBase[i] = 24 + Math.random() * 16;
   } else if (elementOn === "water") {
     /* getto: via verso l'esterno dall'ugello + forte spinta in alto */
     const dx = posData[j * 3], dz = posData[j * 3 + 2];
@@ -781,7 +790,7 @@ function spawnElement(i, t) {
     eVel[i * 3 + 1] = 0.2 + Math.random() * 0.25;
     eVel[i * 3 + 2] = (Math.random() - 0.5) * 0.22;
     eMaxL[i] = 2.4 + Math.random() * 2.2;
-    eBase[i] = 38 + Math.random() * 30;
+    eBase[i] = 50 + Math.random() * 40;
   }
   eLife[i] = eMaxL[i];
   eSize[i] = eBase[i];
@@ -832,12 +841,47 @@ function updateElements(dt, t) {
     }
   }
   eSpawnAcc = Math.min(eSpawnAcc, 120);
-  gl.bindBuffer(gl.ARRAY_BUFFER, eBufPos);
-  gl.bufferSubData(gl.ARRAY_BUFFER, 0, ePos);
-  gl.bindBuffer(gl.ARRAY_BUFFER, eBufI);
-  gl.bufferSubData(gl.ARRAY_BUFFER, 0, eI);
-  gl.bindBuffer(gl.ARRAY_BUFFER, eBufSize);
-  gl.bufferSubData(gl.ARRAY_BUFFER, 0, eSize);
+}
+
+/* QUAD BILLBOARD: ogni particella = striscia verticale montata verso la camera.
+   Fuoco e fumo sono ALLUNGATI (la scia continua), l'acqua resta a gocciolina. */
+function fillQuads() {
+  qPosA.fill(0); qIA.fill(0);
+  const KW = 0.0022;
+  const el = elementOn === "fire" ? 3.5 : elementOn === "water" ? 1.1 : 2.0;
+  const ce = Math.cos(pitch);
+  const ex = Math.sin(yaw) * ce * dist, ey = Math.sin(pitch) * dist, ez = Math.cos(yaw) * ce * dist;
+  const dl = Math.hypot(ex, ey, ez) || 1;
+  const z = [ex / dl, ey / dl, ez / dl];
+  let X = cross([-z[0], -z[1], -z[2]], [0, 1, 0]);
+  const xl = Math.hypot(X[0], X[1], X[2]) || 1;
+  X = [X[0] / xl, X[1] / xl, X[2] / xl];
+  const Y = cross(z, X);
+  for (let i = 0; i < NE; i++) {
+    if (eLife[i] <= 0) continue;
+    const i3 = i * 3;
+    const w = eSize[i] * KW * 0.5;
+    const h = w * el;
+    const px = ePos[i3], py = ePos[i3 + 1], pz = ePos[i3 + 2];
+    const rx = X[0] * w, ry = X[1] * w, rz = X[2] * w;
+    const ux = Y[0] * h, uy = Y[1] * h, uz = Y[2] * h;
+    const ax = px - rx - ux, ay = py - ry - uy, az = pz - rz - uz;
+    const bx = px + rx - ux, by = py + ry - uy, bz = pz + rz - uz;
+    const cx = px + rx + ux, cy = py + ry + uy, cz = pz + rz + uz;
+    const dx2 = px - rx + ux, dy2 = py - ry + uy, dz2 = pz - rz + uz;
+    const q = i * 18, qi = i * 6, iv = eI[i];
+    qPosA[q]=ax;    qPosA[q+1]=ay;   qPosA[q+2]=az;
+    qPosA[q+3]=bx;  qPosA[q+4]=by;   qPosA[q+5]=bz;
+    qPosA[q+6]=cx;  qPosA[q+7]=cy;   qPosA[q+8]=cz;
+    qPosA[q+9]=ax;  qPosA[q+10]=ay;  qPosA[q+11]=az;
+    qPosA[q+12]=cx; qPosA[q+13]=cy;  qPosA[q+14]=cz;
+    qPosA[q+15]=dx2;qPosA[q+16]=dy2; qPosA[q+17]=dz2;
+    for (let k = 0; k < 6; k++) qIA[qi + k] = iv;
+  }
+  gl.bindBuffer(gl.ARRAY_BUFFER, qBufPos);
+  gl.bufferSubData(gl.ARRAY_BUFFER, 0, qPosA);
+  gl.bindBuffer(gl.ARRAY_BUFFER, qBufI);
+  gl.bufferSubData(gl.ARRAY_BUFFER, 0, qIA);
 }
 
 function makeSandBuffers() {
@@ -872,22 +916,20 @@ function initGL() {
       "  vec3 col = mix(uColA, uColB, vI);" +
       "  gl_FragColor = vec4(col * a * uAlpha, 1.0); }",
       ["aPos", "aI"], ["uMVP", "uSize", "uColA", "uColB", "uAlpha"]);
-    eProg = program(
-      "attribute vec3 aPos; attribute float aI; attribute float aSize;" +
-      "uniform mat4 uMVP; uniform float uScale; varying float vI;" +
+    qProg = program(
+      "attribute vec3 aPos; attribute vec2 aUV; attribute float aI;" +
+      "uniform mat4 uMVP; varying float vI; varying vec2 vUV;" +
       "void main(){" +
-      "  vI = aI;" +
-      "  vec4 cp = uMVP * vec4(aPos, 1.0);" +
-      "  gl_Position = cp;" +
-      "  gl_PointSize = clamp(aSize * uScale / max(cp.w, 0.2), 1.0, 220.0); }",
+      "  vI = aI; vUV = aUV;" +
+      "  gl_Position = uMVP * vec4(aPos, 1.0); }",
       "precision mediump float;" +
-      "uniform vec3 uColA; uniform vec3 uColB; uniform float uAlpha; varying float vI;" +
+      "uniform vec3 uColA; uniform vec3 uColB; uniform float uAlpha; varying float vI; varying vec2 vUV;" +
       "void main(){" +
-      "  float d = length(gl_PointCoord - 0.5) * 2.0;" +
-      "  float a = exp(-d * d * 5.0);" +
+      "  vec2 d = vUV * 2.0 - 1.0;" +
+      "  float a = exp(-(d.x * d.x + d.y * d.y) * 4.0);" +
       "  vec3 col = mix(uColA, uColB, vI);" +
       "  gl_FragColor = vec4(col * a * uAlpha, 1.0); }",
-      ["aPos", "aI", "aSize"], ["uMVP", "uScale", "uColA", "uColB", "uAlpha"]);
+      ["aPos", "aUV", "aI"], ["uMVP", "uColA", "uColB", "uAlpha"]);
     makeSandBuffers();
     glOK = true;
   } catch (e) {
@@ -1213,25 +1255,25 @@ function renderFrame(now, dt) {
 
   /* ELEMENTI REALI: pass particellare dedicato */
   if (elementOn) {
-    if (!eBufPos) elementInit();
+    if (!qBufPos) elementInit();
     updateElements(dt, t);
+    fillQuads();
     const ec = ECOL[elementOn];
-    gl.useProgram(eProg.prog);
-    gl.uniformMatrix4fv(eProg.uMVP, false, mvp);
-    gl.uniform1f(eProg.uScale, Math.max(1, canvas.height / 500));
-    gl.uniform3f(eProg.uColA, ec[0][0], ec[0][1], ec[0][2]);
-    gl.uniform3f(eProg.uColB, ec[1][0], ec[1][1], ec[1][2]);
-    gl.uniform1f(eProg.uAlpha, EALPHA[elementOn] * flick);
-    gl.bindBuffer(gl.ARRAY_BUFFER, eBufPos);
-    gl.enableVertexAttribArray(eProg.aPos);
-    gl.vertexAttribPointer(eProg.aPos, 3, gl.FLOAT, false, 0, 0);
-    gl.bindBuffer(gl.ARRAY_BUFFER, eBufI);
-    gl.enableVertexAttribArray(eProg.aI);
-    gl.vertexAttribPointer(eProg.aI, 1, gl.FLOAT, false, 0, 0);
-    gl.bindBuffer(gl.ARRAY_BUFFER, eBufSize);
-    gl.enableVertexAttribArray(eProg.aSize);
-    gl.vertexAttribPointer(eProg.aSize, 1, gl.FLOAT, false, 0, 0);
-    gl.drawArrays(gl.POINTS, 0, NE);
+    gl.useProgram(qProg.prog);
+    gl.uniformMatrix4fv(qProg.uMVP, false, mvp);
+    gl.uniform3f(qProg.uColA, ec[0][0], ec[0][1], ec[0][2]);
+    gl.uniform3f(qProg.uColB, ec[1][0], ec[1][1], ec[1][2]);
+    gl.uniform1f(qProg.uAlpha, EALPHA[elementOn] * flick);
+    gl.bindBuffer(gl.ARRAY_BUFFER, qBufPos);
+    gl.enableVertexAttribArray(qProg.aPos);
+    gl.vertexAttribPointer(qProg.aPos, 3, gl.FLOAT, false, 0, 0);
+    gl.bindBuffer(gl.ARRAY_BUFFER, qBufUV);
+    gl.enableVertexAttribArray(qProg.aUV);
+    gl.vertexAttribPointer(qProg.aUV, 2, gl.FLOAT, false, 0, 0);
+    gl.bindBuffer(gl.ARRAY_BUFFER, qBufI);
+    gl.enableVertexAttribArray(qProg.aI);
+    gl.vertexAttribPointer(qProg.aI, 1, gl.FLOAT, false, 0, 0);
+    gl.drawArrays(gl.TRIANGLES, 0, NE * 6);
   }
 }
 
@@ -1348,7 +1390,7 @@ function hudUpdate() {
   if (!cur) return;
   const f = Math.round(displayFreq);
   $("hudMode").innerHTML = "<b>" + (MODE === "plate" ? "🌀 " : MODE === "solid" ? "🧊 " : "🔬 ") + curLabel + "</b> · " +
-    f + " Hz · " + noteName(f) + " · " + NP.toLocaleString("it-IT") + " granelli · v21";
+    f + " Hz · " + noteName(f) + " · " + NP.toLocaleString("it-IT") + " granelli · v22";
 }
 $("freq").addEventListener("input", () => {
   const f = sliderHz();
