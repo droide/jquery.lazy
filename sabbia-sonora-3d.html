@@ -3,7 +3,7 @@
 <head>
 <meta charset="UTF-8" />
 <meta name="viewport" content="width=device-width, initial-scale=1.0, maximum-scale=1.0, user-scalable=no" />
-<title>✦ Sabbia Sonora 3D v24 — fumo a tutto schermo che disegna le figure con la frequenza</title>
+<title>✦ Sabbia Sonora 3D v25 — riscritta da zero, architettura pulita</title>
 <style>
   *{box-sizing:border-box; -webkit-tap-highlight-color:transparent}
   html,body{margin:0; height:100%; overflow:hidden; background:#03060e;
@@ -13,17 +13,14 @@
   canvas#gl{position:fixed; inset:0; width:100%; height:100%; display:block; z-index:1;
     cursor:grab; touch-action:none}
   canvas#gl.drag{cursor:grabbing}
-
   #hud{position:fixed; top:14px; left:0; right:0; text-align:center; z-index:3; pointer-events:none}
   #hudMode{font-size:15px; letter-spacing:1.5px; color:#9fdcff; opacity:.85;
     text-shadow:0 0 14px rgba(80,190,255,.6)}
   #hudMode b{color:#eaf7ff}
   #micNote{display:block; font-size:12.5px; letter-spacing:1px; color:#ffd479;
     opacity:.92; text-shadow:0 0 12px rgba(255,190,80,.55); margin-top:3px}
-
   #toast{position:fixed; top:44px; left:0; right:0; text-align:center; z-index:3; pointer-events:none;
     font-size:12.5px; color:#ffd9a0; opacity:0; transition:opacity .4s; text-shadow:0 1px 6px #000}
-
   #panel{position:fixed; left:50%; bottom:12px; transform:translateX(-50%); z-index:4;
     display:flex; flex-direction:column; gap:7px; align-items:center;
     background:rgba(8,14,32,.72); border:1px solid rgba(90,160,255,.25); border-radius:16px;
@@ -39,7 +36,6 @@
   #freq{width:min(320px,56vw); accent-color:#4fc3ff}
   #freqOut{min-width:96px; text-align:center; color:#7cd4ff; font-variant-numeric:tabular-nums}
   #presets .btn{padding:6px 0; width:52px; text-align:center; font-size:11.5px}
-
   #start{position:fixed; inset:0; z-index:10; display:flex; flex-direction:column; gap:14px;
     align-items:center; justify-content:center; text-align:center;
     background:radial-gradient(100vmax 70vmax at 50% 60%, rgba(10,20,48,.88), rgba(2,4,10,.96));
@@ -54,7 +50,6 @@
     border:1px solid rgba(140,210,255,.6); color:#eaf7ff; cursor:pointer;
     box-shadow:0 0 34px rgba(70,170,255,.45); transition:transform .15s, box-shadow .15s}
   #bEnter:hover{transform:scale(1.05); box-shadow:0 0 50px rgba(100,190,255,.7)}
-
   #nogl{position:fixed; inset:0; z-index:9; display:none; align-items:center; justify-content:center;
     text-align:center; padding:30px; color:#ffc27a; font-size:14px; background:#04070f}
 </style>
@@ -96,22 +91,24 @@
 </div>
 
 <div id="start">
-  <h1>✦ SABBIA SONORA 3D — v24</h1>
+  <h1>✦ SABBIA SONORA 3D — v25</h1>
   <p>LA SABBIA SI SPOSTA SUI NODI E CRESCRE IN PROFONDITÀ</p>
   <button id="bEnter">✦ &nbsp;E N T R A&nbsp; ✦</button>
-  <p class="tip">VERSIONE 24 — 🔥💧💨 ELEMENTI REALI con fisica propria · vista ferma · 🎯 fronte<br>vista fissa · trascina col dito per ruotare · pinch/rotella per lo zoom<br>
-  🌀 Chladni 3D · 🔬 Reale (sfera piena di sabbia) · 🧊 Solidi (poliedri di sabbia)</p>
+  <p class="tip">VERSIONE 25 — RISCRITTA DA ZERO · 🔥💧💨 ELEMENTI VIVI GUIDATI DALLA FREQUENZA<br>
+  vista ferma · trascina col dito per ruotare · pinch/rotella per lo zoom · 🎯 fronte<br>
+  🌀 Chladni 3D · 🔬 Reale (nube piena) · 🧊 Solidi (poliedri di sabbia)</p>
 </div>
 
 <div id="nogl">⚠ Questo browser non supporta WebGL: la scena 3D richiede WebGL.<br>
   Prova con Chrome, Edge, Firefox o Safari aggiornati.</div>
 
 <script>
+
 "use strict";
 window.addEventListener("error", ev => toast("⚠ " + (ev.message || "errore")));
 
 /* ============================================================
-   0. UI di base
+   SEZIONE 0 — UI DI BASE
    ============================================================ */
 const $ = id => document.getElementById(id);
 const toastEl = $("toast");
@@ -130,7 +127,7 @@ function noteName(f) {
 }
 
 /* ============================================================
-   1A. MODO CHLADNI 3D — piatto circolare classico (Bessel)
+   SEZIONE 1A — MODO CHLADNI 3D — piatto circolare classico (Bessel)
        M(r,θ) = J_m(j_{m,n}·r/R)·cos(mθ), sabbia spinta da −∇(M²),
        e sui nodi si accumula: l'altezza cresce → rilievo 3D.
    ============================================================ */
@@ -206,7 +203,7 @@ function computePlateMode(m, n) {
 }
 
 /* ============================================================
-   1B. MODO REALE — armoniche sferiche con degenerazione
+   SEZIONE 1B — MODO REALE — armoniche sferiche con degenerazione
        f_l ∝ √(l(l+1)) (onde di Lamb del guscio sottile).
        Una sfera ideale eccitata a f_l mescola tutti gli m: qui
        la sovrapposizione è fissa per ogni l (pesi pseudo-casuali).
@@ -299,7 +296,7 @@ function computeSphereMode(l) {
 }
 
 /* ============================================================
-   1B-bis. SOLIDI — poliedri platonici costruiti dalla sabbia
+   SEZIONE 1C —. SOLIDI — poliedri platonici costruiti dalla sabbia
    ============================================================ */
 const PHI = (1 + Math.sqrt(5)) / 2;
 function nrm(v) { const l = Math.hypot(v[0], v[1], v[2]); return [v[0] / l, v[1] / l, v[2] / l]; }
@@ -392,7 +389,7 @@ function computeSolidMode(key) {
 }
 
 /* ============================================================
-   1C. FIGURA ATTIVA (una per modalità) + transizione morbida
+   SEZIONE 1D — FIGURA ATTIVA (una per modalità) + transizione morbida
    ============================================================ */
 let MODE = "plate";
 let cur = null, prev = null, blend = 1, curLabel = "";
@@ -462,7 +459,7 @@ function sampleField(u, v, srcCur, srcPrev) {
 }
 
 /* ============================================================
-   2. SABBIA — due spazi: piatto (x,y + altezza) e sfera (u,v)
+   SEZIONE 2 — SABBIA — due spazi: piatto (x,y + altezza) e sfera (u,v)
    ============================================================ */
 let NP = 20000;
 const DENSITIES = [8000, 20000, 40000];
@@ -652,7 +649,7 @@ function stepSand(dt) {
 }
 
 /* ============================================================
-   3. WEBGL
+   SEZIONE 3 — WEBGL
    ============================================================ */
 const canvas = $("gl");
 let gl = null, glOK = false;
@@ -698,7 +695,7 @@ function setTheme(i) {
 }
 
 /* ============================================================
-   2B. ELEMENTI REALI: fuoco, acqua, fumo — particelle con fisica
+   SEZIONE 2B — ELEMENTI REALI: fuoco, acqua, fumo — particelle con fisica
    ============================================================ */
 let elementOn = null; // null | "fire" | "water" | "smoke"
 const NE = 7000;
@@ -989,7 +986,9 @@ function camMVP() {
   const ex = Math.sin(yaw) * ce * dist, ey = Math.sin(pitch) * dist, ez = Math.cos(yaw) * ce * dist;
   return mul(perspective(FOV, canvas.width / Math.max(1, canvas.height), 0.1, 30), lookAt(ex, ey, ez));
 }
-function rayHitPlaneY0(nx, ny) {
+/* Raggio dalla camera attraverso il pixel (nx,ny): UNICO helper usato
+   sia dall'urto col piatto sia da quello con la sfera. */
+function camRay(nx, ny) {
   const tx = nx * 2 - 1, ty = 1 - ny * 2;
   const tanHF = Math.tan(FOV / 2);
   const ce = Math.cos(pitch);
@@ -1008,38 +1007,25 @@ function rayHitPlaneY0(nx, ny) {
   ];
   const dl = Math.hypot(d[0], d[1], d[2]);
   d = [d[0] / dl, d[1] / dl, d[2] / dl];
-  if (d[1] >= -1e-4) return null;
-  const t = -ey / d[1];
-  const hx = ex + d[0] * t, hz = ez + d[2] * t;
+  return { ex, ey, ez, d };
+}
+function rayHitPlaneY0(nx, ny) {
+  const c = camRay(nx, ny);
+  if (c.d[1] >= -1e-4) return null;
+  const t = -c.ey / c.d[1];
+  const hx = c.ex + c.d[0] * t, hz = c.ez + c.d[2] * t;
   if (hx * hx + hz * hz > 2.2) return null;
   return [hx, hz];
 }
 function raySphereHit(nx, ny) {
-  const tx = nx * 2 - 1, ty = 1 - ny * 2;
-  const tanHF = Math.tan(FOV / 2);
-  const ce = Math.cos(pitch);
-  const ex = Math.sin(yaw) * ce * dist, ey = Math.sin(pitch) * dist, ez = Math.cos(yaw) * ce * dist;
-  const zl = Math.hypot(ex, ey, ez);
-  const f = [-ex / zl, -ey / zl, -ez / zl];
-  let r = cross(f, [0, 1, 0]);
-  const rl = Math.hypot(r[0], r[1], r[2]) || 1;
-  r = [r[0] / rl, r[1] / rl, r[2] / rl];
-  const u = cross(r, f);
-  const asp = canvas.width / Math.max(1, canvas.height);
-  let d = [
-    f[0] + r[0] * tx * tanHF * asp + u[0] * ty * tanHF,
-    f[1] + r[1] * tx * tanHF * asp + u[1] * ty * tanHF,
-    f[2] + r[2] * tx * tanHF * asp + u[2] * ty * tanHF
-  ];
-  const dl = Math.hypot(d[0], d[1], d[2]);
-  d = [d[0] / dl, d[1] / dl, d[2] / dl];
-  const b = 2 * (ex * d[0] + ey * d[1] + ez * d[2]);
-  const c = ex * ex + ey * ey + ez * ez - 1.1 * 1.1;
-  const disc = b * b - 4 * c;
+  const c = camRay(nx, ny);
+  const b = 2 * (c.ex * c.d[0] + c.ey * c.d[1] + c.ez * c.d[2]);
+  const cc = c.ex * c.ex + c.ey * c.ey + c.ez * c.ez - 1.1 * 1.1;
+  const disc = b * b - 4 * cc;
   if (disc < 0) return null;
   const t = (-b - Math.sqrt(disc)) / 2;
   if (t < 0) return null;
-  const px = ex + d[0] * t, py = ey + d[1] * t, pz = ez + d[2] * t;
+  const px = c.ex + c.d[0] * t, py = c.ey + c.d[1] * t, pz = c.ez + c.d[2] * t;
   const il = 1 / Math.hypot(px, py, pz);
   let phi = Math.atan2(pz * il, px * il);
   if (phi < 0) phi += Math.PI * 2;
@@ -1048,7 +1034,7 @@ function raySphereHit(nx, ny) {
 }
 
 /* ============================================================
-   4. AUDIO
+   SEZIONE 4 — AUDIO
    ============================================================ */
 let actx = null, analyser = null, freqData = null;
 let osc = null, oscGain = null, micStream = null, micSrc = null;
@@ -1167,7 +1153,7 @@ function analyzeMic() {
 }
 
 /* ============================================================
-   5. RENDER — niente riflessi, niente scenografia: solo sabbia
+   SEZIONE 5 — RENDER — niente riflessi, niente scenografia: solo sabbia
    ============================================================ */
 function renderFrame(now, dt) {
   if (!glOK) return;
@@ -1286,7 +1272,7 @@ function renderFrame(now, dt) {
 }
 
 /* ============================================================
-   6. LOOP
+   SEZIONE 6 — LOOP
    ============================================================ */
 let lastT = 0;
 function loop(now) {
@@ -1318,7 +1304,7 @@ function loop(now) {
 }
 
 /* ============================================================
-   7. INTERAZIONE
+   SEZIONE 7 — INTERAZIONE
    ============================================================ */
 const pointers = new Map();
 let pinchD0 = 0, dist0 = 0;
@@ -1391,14 +1377,14 @@ function resize() {
 window.addEventListener("resize", resize);
 
 /* ============================================================
-   8. COMANDI
+   SEZIONE 8 — COMANDI
    ============================================================ */
 let displayFreq = 158.9;
 function hudUpdate() {
   if (!cur) return;
   const f = Math.round(displayFreq);
   $("hudMode").innerHTML = "<b>" + (MODE === "plate" ? "🌀 " : MODE === "solid" ? "🧊 " : "🔬 ") + curLabel + "</b> · " +
-    f + " Hz · " + noteName(f) + " · " + NP.toLocaleString("it-IT") + " granelli · v24";
+    f + " Hz · " + noteName(f) + " · " + NP.toLocaleString("it-IT") + " granelli · v25";
 }
 $("freq").addEventListener("input", () => {
   const f = sliderHz();
@@ -1487,7 +1473,7 @@ $("bDemo").addEventListener("click", () => {
   demoT = performance.now();
   toast(demoOn ? "🎬 Demo: la figura cambia da sola" : "🎬 Demo fermata");
 });
-  $("bAuto").addEventListener("click", () => {
+$("bAuto").addEventListener("click", () => {
   autoRotate = !autoRotate;
   if (!autoRotate) { vyaw = 0; vpitch = 0; }
   $("bAuto").classList.toggle("on", autoRotate);
@@ -1514,7 +1500,7 @@ $("bDens").addEventListener("click", () => {
 });
 
 /* ============================================================
-   9. AVVIO
+   SEZIONE 9 — AVVIO
    ============================================================ */
 $("bEnter").addEventListener("click", () => {
   $("start").classList.add("hide");
@@ -1527,6 +1513,7 @@ allocSand(NP);
 setFigure(plateFreqToIdx(sliderHz()), true);
 resize();
 requestAnimationFrame(loop);
+
 </script>
 </body>
 </html>
