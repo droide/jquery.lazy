@@ -3,7 +3,7 @@
 <head>
 <meta charset="UTF-8" />
 <meta name="viewport" content="width=device-width, initial-scale=1.0, maximum-scale=1.0, user-scalable=no" />
-<title>✦ Sabbia Sonora 3D v19 — fiamme, fontana e fumo veri</title>
+<title>✦ Sabbia Sonora 3D v20 — fiamme continue, getto e nubi volumetriche</title>
 <style>
   *{box-sizing:border-box; -webkit-tap-highlight-color:transparent}
   html,body{margin:0; height:100%; overflow:hidden; background:#03060e;
@@ -96,10 +96,10 @@
 </div>
 
 <div id="start">
-  <h1>✦ SABBIA SONORA 3D — v19</h1>
+  <h1>✦ SABBIA SONORA 3D — v20</h1>
   <p>LA SABBIA SI SPOSTA SUI NODI E CRESCRE IN PROFONDITÀ</p>
   <button id="bEnter">✦ &nbsp;E N T R A&nbsp; ✦</button>
-  <p class="tip">VERSIONE 19 — 🔥💧💨 ELEMENTI REALI con fisica propria · vista ferma · 🎯 fronte<br>vista fissa · trascina col dito per ruotare · pinch/rotella per lo zoom<br>
+  <p class="tip">VERSIONE 20 — 🔥💧💨 ELEMENTI REALI con fisica propria · vista ferma · 🎯 fronte<br>vista fissa · trascina col dito per ruotare · pinch/rotella per lo zoom<br>
   🌀 Chladni 3D · 🔬 Reale (sfera piena di sabbia) · 🧊 Solidi (poliedri di sabbia)</p>
 </div>
 
@@ -701,17 +701,18 @@ function setTheme(i) {
    2B. ELEMENTI REALI: fuoco, acqua, fumo — particelle con fisica
    ============================================================ */
 let elementOn = null; // null | "fire" | "water" | "smoke"
-const NE = 3600;
+const NE = 7000;
 let ePos = null, eVel = null, eLife = null, eMaxL = null, eSeed = null, eI = null;
 let eSize = null, eBase = null;
 let eBufPos = null, eBufI = null, eBufSize = null;
 let eSpawnAcc = 0;
+let eNozT = -9, eNozJ = 0; /* ugello dell'acqua: grano fisso per ~1.5 s */
 const ECOL = {
   fire:  [[0.55, 0.05, 0.00], [1.00, 0.88, 0.45]],
   water: [[0.00, 0.15, 0.55], [0.75, 0.97, 1.00]],
   smoke: [[0.10, 0.11, 0.13], [0.82, 0.83, 0.88]]
 };
-const EALPHA = { fire: 0.95, water: 0.85, smoke: 0.3 };
+const EALPHA = { fire: 0.5, water: 0.55, smoke: 0.16 };
 
 function elementInit() {
   ePos = new Float32Array(NE * 3);
@@ -734,14 +735,24 @@ function elementInit() {
   for (let i = 0; i < NE; i++) eSeed[i] = Math.random() * 6.283;
 }
 
-function spawnElement(i) {
-  /* le particelle nascono DALLA FIGURA: fuoco/fumo dai grani in ALTO, acqua dai grani brillanti */
+function spawnElement(i, t) {
+  /* le particelle nascono DALLA FIGURA: fuoco/fumo dai grani in ALTO, acqua da UN ugello */
   let j = (Math.random() * NP) | 0;
   const k1 = (Math.random() * NP) | 0, k2 = (Math.random() * NP) | 0;
   if (elementOn === "fire" || elementOn === "smoke") {
     const score = q => posData[q * 3 + 1] * 2 + iData[q];
     if (score(k1) > score(j)) j = k1;
     if (score(k2) > score(j)) j = k2;
+  } else if (elementOn === "water") {
+    if (t - eNozT > 1.5) { /* nuovo ugello ogni 1.5 s: il getto si sposta sulla figura */
+      let best = (Math.random() * NP) | 0;
+      for (let q = 0; q < 8; q++) {
+        const c = (Math.random() * NP) | 0;
+        if (iData[c] > iData[best]) best = c;
+      }
+      eNozJ = best; eNozT = t;
+    }
+    j = eNozJ;
   } else {
     if (iData[k1] > iData[j]) j = k1;
     if (iData[k2] > iData[j]) j = k2;
@@ -753,21 +764,24 @@ function spawnElement(i) {
     eVel[i * 3] = (Math.random() - 0.5) * 0.25;
     eVel[i * 3 + 1] = 0.45 + Math.random() * 0.55;
     eVel[i * 3 + 2] = (Math.random() - 0.5) * 0.25;
-    eMaxL[i] = 0.6 + Math.random() * 0.7;
-    eBase[i] = 12 + Math.random() * 12;
+    eMaxL[i] = 0.7 + Math.random() * 0.7;
+    eBase[i] = 14 + Math.random() * 12;
   } else if (elementOn === "water") {
-    const an = Math.random() * 6.283, sp = 0.25 + Math.random() * 0.5;
-    eVel[i * 3] = Math.cos(an) * sp;
-    eVel[i * 3 + 1] = 1.5 + Math.random() * 1.1;
-    eVel[i * 3 + 2] = Math.sin(an) * sp;
-    eMaxL[i] = 1.1 + Math.random() * 0.7;
-    eBase[i] = 6 + Math.random() * 5;
+    /* getto: via verso l'esterno dall'ugello + forte spinta in alto */
+    const dx = posData[j * 3], dz = posData[j * 3 + 2];
+    const dl = Math.hypot(dx, dz) || 1;
+    const sp = 0.5 + Math.random() * 0.5;
+    eVel[i * 3] = (dx / dl) * sp + (Math.random() - 0.5) * 0.2;
+    eVel[i * 3 + 1] = 1.9 + Math.random() * 1.0;
+    eVel[i * 3 + 2] = (dz / dl) * sp + (Math.random() - 0.5) * 0.2;
+    eMaxL[i] = 1.2 + Math.random() * 0.7;
+    eBase[i] = 5 + Math.random() * 4;
   } else {
     eVel[i * 3] = (Math.random() - 0.5) * 0.22;
     eVel[i * 3 + 1] = 0.2 + Math.random() * 0.25;
     eVel[i * 3 + 2] = (Math.random() - 0.5) * 0.22;
-    eMaxL[i] = 1.8 + Math.random() * 1.6;
-    eBase[i] = 26 + Math.random() * 20;
+    eMaxL[i] = 2.2 + Math.random() * 2.0;
+    eBase[i] = 30 + Math.random() * 24;
   }
   eLife[i] = eMaxL[i];
   eSize[i] = eBase[i];
@@ -775,7 +789,7 @@ function spawnElement(i) {
 
 function updateElements(dt, t) {
   const vibF = 0.3 + 0.7 * vib;
-  const rates = { fire: 3400, water: 1800, smoke: 1000 };
+  const rates = { fire: 6500, water: 3000, smoke: 2600 };
   const grow = elementOn === "fire" ? 1.3 : elementOn === "water" ? 0.15 : 2.2;
   eSpawnAcc += (rates[elementOn] || 0) * vibF * dt;
   for (let i = 0; i < NE; i++) {
@@ -783,20 +797,24 @@ function updateElements(dt, t) {
       eLife[i] -= dt;
       const i3 = i * 3;
       if (elementOn === "fire") {
-        /* galleggiamento + turbolenza da fiamma */
+        /* galleggiamento + lingue di fiamma COERENTI: chi è alla stessa quota si muove insieme */
         eVel[i3 + 1] += 1.5 * dt;
-        eVel[i3]     += Math.sin(t * 3.1 + eSeed[i]) * 0.9 * dt;
-        eVel[i3 + 2] += Math.cos(t * 2.7 + eSeed[i] * 1.7) * 0.9 * dt;
+        eVel[i3]     += (Math.sin(t * 2.6 + ePos[i3 + 1] * 3.0) * 1.1
+                      + Math.sin(t * 3.1 + eSeed[i]) * 0.45) * dt;
+        eVel[i3 + 2] += (Math.cos(t * 2.2 + ePos[i3 + 1] * 2.6) * 1.1
+                      + Math.cos(t * 2.7 + eSeed[i] * 1.7) * 0.45) * dt;
         const dr = 1 - 1.1 * dt;
         eVel[i3] *= dr; eVel[i3 + 1] *= dr; eVel[i3 + 2] *= dr;
       } else if (elementOn === "water") {
-        /* gravità: l'acqua sale a fontana e ricade */
-        eVel[i3 + 1] -= 2.6 * dt;
+        /* gravità: l'acqua sale a getto e ricade */
+        eVel[i3 + 1] -= 3.2 * dt;
       } else {
-        /* fumo: risalita lenta + turbolenza larga */
-        eVel[i3 + 1] += 0.25 * dt;
-        eVel[i3]     += Math.sin(t * 1.3 + eSeed[i]) * 1.1 * dt;
-        eVel[i3 + 2] += Math.cos(t * 1.1 + eSeed[i] * 2.1) * 1.1 * dt;
+        /* fumo: risalita lenta + vortici larghi e coerenti */
+        eVel[i3 + 1] += 0.28 * dt;
+        eVel[i3]     += (Math.sin(t * 0.9 + ePos[i3 + 1] * 1.8) * 1.3
+                      + Math.sin(t * 1.3 + eSeed[i]) * 0.5) * dt;
+        eVel[i3 + 2] += (Math.cos(t * 0.8 + ePos[i3 + 1] * 1.5) * 1.3
+                      + Math.cos(t * 1.1 + eSeed[i] * 2.1) * 0.5) * dt;
         const dr = 1 - 0.4 * dt;
         eVel[i3] *= dr; eVel[i3 + 1] *= dr; eVel[i3 + 2] *= dr;
       }
@@ -810,10 +828,10 @@ function updateElements(dt, t) {
       eSize[i] = eBase[i] * (1 + grow * (1 - lf));
     } else if (eSpawnAcc >= 1) {
       eSpawnAcc -= 1;
-      spawnElement(i);
+      spawnElement(i, t);
     }
   }
-  eSpawnAcc = Math.min(eSpawnAcc, 40);
+  eSpawnAcc = Math.min(eSpawnAcc, 120);
   gl.bindBuffer(gl.ARRAY_BUFFER, eBufPos);
   gl.bufferSubData(gl.ARRAY_BUFFER, 0, ePos);
   gl.bindBuffer(gl.ARRAY_BUFFER, eBufI);
@@ -861,11 +879,12 @@ function initGL() {
       "  vI = aI;" +
       "  vec4 cp = uMVP * vec4(aPos, 1.0);" +
       "  gl_Position = cp;" +
-      "  gl_PointSize = clamp(aSize / max(cp.w, 0.2), 1.0, 72.0); }",
+      "  gl_PointSize = clamp(aSize / max(cp.w, 0.2), 1.0, 96.0); }",
       "precision mediump float;" +
       "uniform vec3 uColA; uniform vec3 uColB; uniform float uAlpha; varying float vI;" +
       "void main(){" +
-      "  float a = smoothstep(0.5, 0.05, length(gl_PointCoord - 0.5));" +
+      "  float d = length(gl_PointCoord - 0.5) * 2.0;" +
+      "  float a = exp(-d * d * 5.0);" +
       "  vec3 col = mix(uColA, uColB, vI);" +
       "  gl_FragColor = vec4(col * a * uAlpha, 1.0); }",
       ["aPos", "aI", "aSize"], ["uMVP", "uColA", "uColB", "uAlpha"]);
@@ -1188,8 +1207,9 @@ function renderFrame(now, dt) {
     gl.vertexAttribPointer(pProg.aI, 1, gl.FLOAT, false, 0, 0);
     gl.drawArrays(gl.POINTS, 0, NP);
   };
-  drawPass(30, 0.07);
-  drawPass(12, 0.55);
+  const dim = elementOn ? 0.72 : 1.0;
+  drawPass(30, 0.07 * dim);
+  drawPass(12, 0.55 * dim);
 
   /* ELEMENTI REALI: pass particellare dedicato */
   if (elementOn) {
@@ -1327,7 +1347,7 @@ function hudUpdate() {
   if (!cur) return;
   const f = Math.round(displayFreq);
   $("hudMode").innerHTML = "<b>" + (MODE === "plate" ? "🌀 " : MODE === "solid" ? "🧊 " : "🔬 ") + curLabel + "</b> · " +
-    f + " Hz · " + noteName(f) + " · " + NP.toLocaleString("it-IT") + " granelli · v19";
+    f + " Hz · " + noteName(f) + " · " + NP.toLocaleString("it-IT") + " granelli · v20";
 }
 $("freq").addEventListener("input", () => {
   const f = sliderHz();
