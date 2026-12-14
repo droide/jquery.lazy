@@ -1,0 +1,1367 @@
+<!doctype html>
+<html lang="it">
+<head>
+<meta charset="UTF-8" />
+<meta name="viewport" content="width=device-width, initial-scale=1.0, maximum-scale=1.0, user-scalable=no" />
+<title>✦ Sabbia Sonora 3D v28 — FUOCO ACQUA FUMO PURI</title>
+<style>
+  *{box-sizing:border-box; -webkit-tap-highlight-color:transparent}
+  html,body{margin:0; height:100%; overflow:hidden; background:#04060f;
+    font-family:Inter,system-ui,-apple-system,sans-serif; color:#d5ecff}
+  #bg{position:fixed; inset:0; z-index:0;
+    background:radial-gradient(130vmax 95vmax at 50% 118%, #101b38 0%, #071026 42%, #04060f 80%)}
+  canvas#gl{position:fixed; inset:0; width:100%; height:100%; display:block; z-index:1;
+    cursor:grab; touch-action:none}
+  canvas#gl.drag{cursor:grabbing}
+  #hud{position:fixed; top:14px; left:0; right:0; text-align:center; z-index:3; pointer-events:none}
+  #hudMode{font-size:15px; letter-spacing:1.5px; color:#cbb2ff; opacity:.85;
+    text-shadow:0 0 14px rgba(150,90,255,.6)}
+  #hudMode b{color:#eaf7ff}
+  #micNote{display:block; font-size:12.5px; letter-spacing:1px; color:#ffd479;
+    opacity:.92; text-shadow:0 0 12px rgba(255,190,80,.55); margin-top:3px}
+  #toast{position:fixed; top:44px; left:0; right:0; text-align:center; z-index:3; pointer-events:none;
+    font-size:12.5px; color:#ffd9a0; opacity:0; transition:opacity .4s; text-shadow:0 1px 6px #000}
+  #panel{position:fixed; left:50%; bottom:12px; transform:translateX(-50%); z-index:4;
+    display:flex; flex-direction:column; gap:7px; align-items:center;
+    background:rgba(16,10,34,.74); border:1px solid rgba(190,150,255,.32); border-radius:18px;
+    padding:10px 14px; backdrop-filter:blur(10px); max-width:min(96vw,780px)}
+  .row{display:flex; gap:7px; align-items:center; flex-wrap:wrap; justify-content:center}
+  .btn{background:rgba(40,26,84,.66); color:#e6dcff; border:1px solid rgba(160,120,255,.32);
+    border-radius:10px; padding:7px 12px; font-size:12.5px; cursor:pointer; transition:background .15s}
+  .btn:hover{background:rgba(66,44,130,.78)}
+  .btn.on{background:rgba(110,70,210,.88); border-color:rgba(200,170,255,.7);
+    box-shadow:0 0 12px rgba(150,90,255,.4)}
+  .lab{font-size:11px; color:#a793d8; letter-spacing:1px}
+  #freq{width:min(320px,56vw); accent-color:#c9a2ff}
+  #freqOut{min-width:96px; text-align:center; color:#c9a2ff; font-variant-numeric:tabular-nums}
+  #presets .btn{padding:6px 0; width:52px; text-align:center; font-size:11.5px}
+  #start{position:fixed; inset:0; z-index:10; display:flex; flex-direction:column; gap:14px;
+    align-items:center; justify-content:center; text-align:center;
+    background:radial-gradient(100vmax 70vmax at 50% 60%, rgba(10,20,48,.9), rgba(2,4,10,.97));
+    transition:opacity .6s}
+  #start.hide{opacity:0; pointer-events:none}
+  #start h1{margin:0; font-size:clamp(22px,5vw,40px); letter-spacing:4px; color:#eaf7ff;
+    text-shadow:0 0 30px rgba(170,110,255,.85)}
+  #start p{margin:0; color:#8fb4d8; letter-spacing:2px; font-size:13px}
+  #start .tip{font-size:11.5px; opacity:.7; margin-top:8px}
+  #bEnter{margin-top:10px; font-size:16px; letter-spacing:3px; padding:13px 42px; border-radius:999px;
+    background:linear-gradient(180deg, rgba(130,80,255,.38), rgba(70,30,170,.28));
+    border:1px solid rgba(200,160,255,.6); color:#f2eaff; cursor:pointer;
+    box-shadow:0 0 34px rgba(140,80,255,.5); transition:transform .15s, box-shadow .15s}
+  #bEnter:hover{transform:scale(1.05); box-shadow:0 0 50px rgba(160,100,255,.7)}
+  #nogl{position:fixed; inset:0; z-index:9; display:none; align-items:center; justify-content:center;
+    text-align:center; padding:30px; color:#ffc27a; font-size:14px; background:#04070f}
+</style>
+</head>
+<body>
+<div id="bg"></div>
+<canvas id="gl"></canvas>
+
+<div id="hud"><span id="hudMode"></span><span id="micNote"></span></div>
+<input type="file" id="fileIn" accept="audio/*" style="display:none">
+<div id="toast"></div>
+
+<div id="panel">
+  <div class="row">
+    <button class="btn" id="bTone">▶ Tono</button>
+    <button class="btn" id="bMic">🎤 Mic</button>
+    <button class="btn" id="bFile">📁 File</button>
+    <button class="btn" id="bScatter">✨ Impulso</button>
+    <button class="btn" id="bDemo">🎬 Demo</button>
+  </div>
+  <div class="row">
+    <span class="lab">FREQ</span>
+    <input type="range" id="freq" min="0" max="1000" step="1" value="300">
+    <b id="freqOut">— Hz</b>
+  </div>
+  <div class="row" id="presets"></div>
+  <div class="row">
+    <button class="btn" id="bFront">🎯 Fronte</button>
+    <button class="btn" id="bAuto">🔁 Auto</button>
+    <button class="btn" id="bMode">🌀 Chladni 3D</button>
+    <button class="btn" id="bTheme">🎨 Ciano</button>
+    <button class="btn" id="bDens">⬤ 20k</button>
+  </div>
+  <div class="row">
+    <button class="btn" id="bFire">🔥 Fuoco</button>
+    <button class="btn" id="bWater">💧 Acqua</button>
+    <button class="btn" id="bSmoke">💨 Fumo</button>
+  </div>
+</div>
+
+<div id="start">
+  <h1>✦ SABBIA SONORA 3D — v28</h1>
+  <p>ELEMENTI PURI — FUOCO · ACQUA · FUMO RAYMARCHING, ZERO PARTICELLE</p>
+  <button id="bEnter">✦ &nbsp;E N T R A&nbsp; ✦</button>
+  <p class="tip">VERSIONE 28 — ELEMENTO ATTIVO = SOLO QUELL'ELEMENTO · LA SABBIA SI NASCONDE<br>
+  💨 il fumo riempie lo schermo · 🔥 fiamme · 💧 corona d'onda — campi continui nella shader<br>
+  vista ferma · trascina per ruotare · pinch/rotella zoom · 🎯 fronte<br>
+  🌀 Chladni 3D · 🔬 Reale (nube piena) · 🧊 Solidi (poliedri di sabbia)</p>
+</div>
+
+<div id="nogl">⚠ Questo browser non supporta WebGL: la scena 3D richiede WebGL.<br>
+  Prova con Chrome, Edge, Firefox o Safari aggiornati.</div>
+
+<script>
+
+"use strict";
+window.addEventListener("error", ev => toast("⚠ " + (ev.message || "errore")));
+
+/* ══════════════════════════════════════════════════════════════
+   COMPARTO 0 · NUCLEO — utilità, messaggi, note musicali
+   ══════════════════════════════════════════════════════════════ */
+const $ = id => document.getElementById(id);
+let toastTimer = 0;
+function toast(msg) {
+  const t = $("toast");
+  t.textContent = msg;
+  t.style.opacity = "1";
+  clearTimeout(toastTimer);
+  toastTimer = setTimeout(() => { t.style.opacity = "0"; }, 2600);
+}
+const NOTE_NAMES = ["Do","Do#","Re","Re#","Mi","Fa","Fa#","Sol","Sol#","La","La#","Si"];
+function noteName(f) {
+  if (f <= 0) return "";
+  const n = Math.round(12 * Math.log2(f / 261.626));
+  return NOTE_NAMES[((n % 12) + 12) % 12] + (4 + Math.floor(n / 12));
+}
+function clamp(x, a, b) { return x < a ? a : x > b ? b : x; }
+function mulberry32(seed) {
+  let a = seed >>> 0;
+  return function () {
+    a |= 0; a = (a + 0x6D2B79F5) | 0;
+    let t = Math.imul(a ^ (a >>> 15), 1 | a);
+    t = (t + Math.imul(t ^ (t >>> 7), 61 | t)) ^ t;
+    return ((t ^ (t >>> 14)) >>> 0) / 4294967296;
+  };
+}
+
+/* ══════════════════════════════════════════════════════════════
+   COMPARTO 1 · SABBIA — motore volumetrico a gradiente ANALITICO
+   I granelli vivono in coordinate MONDO (x,y,z) reali. Ogni figura
+   espone: forza/rilassamento + luce. Il rendering non sa quale
+   modalità è attiva: legge solo posizione + luminosità.
+   ══════════════════════════════════════════════════════════════ */
+
+/* -- dati fisici: zeri di J_m (Chladni circolare) -- */
+const JZ = [
+  [2.4048, 5.5201, 8.6537, 11.7915, 14.9309],
+  [3.8317, 7.0156, 10.1735, 13.3237, 16.4706],
+  [5.1356, 8.4172, 11.6198, 14.7960, 17.9598],
+  [6.3802, 9.7610, 13.0152, 16.2235, 19.4094],
+  [7.5883, 11.0647, 14.3725, 17.6160, 20.8269],
+  [8.7715, 12.3386, 15.7009, 18.9801, 22.2178],
+  [9.9361, 13.5892, 17.0038, 20.3208, 23.5861],
+  [11.0864, 14.8213, 18.2881, 21.6420, 24.9349],
+  [12.2251, 16.0380, 19.5562, 22.9457, 26.2338],
+  [13.3543, 17.2422, 20.8099, 24.2379, 27.5925],
+  [14.4755, 18.4357, 22.0487, 25.5207, 28.9397],
+  [15.5891, 19.6186, 23.2765, 26.7919, 30.2479],
+  [16.6982, 20.7939, 24.4926, 28.0504, 31.5649]
+];
+function besselJ(m, x) {
+  const half = x / 2;
+  let term = Math.pow(half, m);
+  for (let i = 2; i <= m; i++) term /= i;
+  let sum = term;
+  for (let k = 1; k < 60; k++) {
+    term *= -(half * half) / (k * (k + m));
+    sum += term;
+    if (Math.abs(term) < 1e-12) break;
+  }
+  return sum;
+}
+const PLATE_MODES = [
+  [0,1],[1,1],[2,1],[0,2],[3,1],[1,2],[4,1],[2,2],
+  [5,1],[0,3],[3,2],[6,1],[1,3],[4,2],[7,1],[2,3],
+  [5,2],[8,1],[3,3],[6,2],[9,1],[4,3],[7,2],[10,1]
+];
+
+/* -- dati fisici: armoniche sferiche reali -- */
+const FACT = [1];
+for (let i = 1; i <= 34; i++) FACT.push(FACT[i - 1] * i);
+function legendreP(l, m, x) {
+  let pmm = 1;
+  if (m > 0) {
+    const somx2 = Math.sqrt(Math.max(0, 1 - x * x));
+    let fact = 1;
+    for (let i = 1; i <= m; i++) { pmm *= -fact * somx2; fact += 2; }
+  }
+  if (l === m) return pmm;
+  let pmmp1 = x * (2 * m + 1) * pmm;
+  if (l === m + 1) return pmmp1;
+  let pll = 0;
+  for (let ll = m + 2; ll <= l; ll++) {
+    pll = (x * (2 * ll - 1) * pmmp1 - (ll + m - 1) * pmm) / (ll - m);
+    pmm = pmmp1; pmmp1 = pll;
+  }
+  return pll;
+}
+/* mappa fisica f ∝ √(l(l+1)) su 20 Hz … 20 kHz */
+const LMAX = 16;
+const S_L1 = Math.sqrt(2), S_LMAX = Math.sqrt(LMAX * (LMAX + 1));
+function fOfL(l) {
+  const t = (Math.sqrt(l * (l + 1)) - S_L1) / (S_LMAX - S_L1);
+  return 20 * Math.pow(1000, t);
+}
+function lOfF(f) {
+  const t = Math.log(Math.max(20, f) / 20) / Math.log(1000);
+  const x = t * (S_LMAX - S_L1) + S_L1;
+  return Math.max(1, Math.min(LMAX, Math.round((-1 + Math.sqrt(1 + 4 * x * x)) / 2)));
+}
+
+/* -- dati fisici: poliedri platonici (raggio esatto per inviluppo) -- */
+const PHI = (1 + Math.sqrt(5)) / 2;
+function nrm(v) { const l = Math.hypot(v[0], v[1], v[2]); return [v[0] / l, v[1] / l, v[2] / l]; }
+const CYC = [];
+for (const s1 of [1,-1]) for (const s2 of [1,-1]) {
+  CYC.push(nrm([0, s1, PHI * s2]));
+  CYC.push(nrm([s1, PHI * s2, 0]));
+  CYC.push(nrm([PHI * s1, 0, s2]));
+}
+const POLYS = {
+  TETRA: [[1,1,1],[1,-1,-1],[-1,1,-1],[-1,-1,1]].map(nrm),
+  CUBE: [[1,0,0],[-1,0,0],[0,1,0],[0,-1,0],[0,0,1],[0,0,-1]],
+  OCTA: [[1,1,1],[1,1,-1],[1,-1,1],[1,-1,-1],[-1,1,1],[-1,1,-1],[-1,-1,1],[-1,-1,-1]].map(nrm),
+  DODECA: CYC.slice(),
+  ICOSA: []
+};
+for (const x of [1,-1]) for (const y of [1,-1]) for (const z of [1,-1]) POLYS.ICOSA.push(nrm([x, y, z]));
+for (const v of CYC) POLYS.ICOSA.push(v);
+const polyScale = {};
+for (const key in POLYS) {
+  const N = POLYS[key];
+  let Rv = 0;
+  const n = N.length;
+  for (let i = 0; i < n; i++) {
+    for (let j = i + 1; j < n; j++) {
+      for (let k = j + 1; k < n; k++) {
+        const a = N[i], b = N[j], c = N[k];
+        const det = a[0]*(b[1]*c[2]-b[2]*c[1]) - a[1]*(b[0]*c[2]-b[2]*c[0]) + a[2]*(b[0]*c[1]-b[1]*c[0]);
+        if (Math.abs(det) < 1e-9) continue;
+        const vx = (b[1]*c[2] - b[2]*c[1] - a[1]*c[2] + a[1]*b[2] + a[2]*c[1] - a[2]*b[1]) / det;
+        const vy = (a[0]*c[2] - a[0]*b[2] - b[0]*c[2] + b[2]*c[0] + a[2]*b[0] - a[2]*c[0]) / det;
+        const vz = (a[0]*b[1] - a[0]*c[1] - a[1]*b[0] + a[1]*c[0] + b[0]*c[1] - b[1]*c[0]) / det;
+        let ok = true;
+        for (let q = 0; q < n; q++) {
+          if (N[q][0]*vx + N[q][1]*vy + N[q][2]*vz > 1 + 1e-6) { ok = false; break; }
+        }
+        if (!ok) continue;
+        const L = Math.hypot(vx, vy, vz);
+        if (L > Rv) Rv = L;
+      }
+    }
+  }
+  polyScale[key] = 1 / Rv;
+}
+/* raggio del poliedro nella direzione d + "gap" tra le due facce più
+   vicine: piccolo ⇒ spigolo (dove la sabbia si deve raccogliere) */
+function polyProbe(key, dx, dy, dz) {
+  const N = POLYS[key], s = polyScale[key];
+  let m1 = -1, m2 = -1;
+  for (let i = 0; i < N.length; i++) {
+    const dp = N[i][0]*dx + N[i][1]*dy + N[i][2]*dz;
+    if (dp > m1) { m2 = m1; m1 = dp; }
+    else if (dp > m2) m2 = dp;
+  }
+  return { r: s / m1, gap: m1 - m2 };
+}
+const SOLID_MODES = [
+  ["TETRA", "TETRAEDRO"], ["CUBE", "CUBO"], ["OCTA", "OTTAEDRO"],
+  ["DODECA", "DOECAEDRO"], ["ICOSA", "ICOSAEDRO"]
+];
+
+/* -- stato del comparto sabbia -- */
+let MODE = "plate";
+let NP = 20000;
+const DENSITIES = [8000, 20000, 40000];
+let px, py, pz, vx, vy, vz, rho, hgt, tone;
+let fig = null, figPrev = null, blend = 1, figIdx = 0;
+let displayFreq = 158.9;
+let vib = 0.35;
+
+const RT = 0.9;            /* raggio mondo del piatto */
+const SPH_R = 0.75;        /* raggio mondo della nube/poliedro */
+
+function allocSand(n) {
+  NP = n;
+  px = new Float32Array(NP); py = new Float32Array(NP); pz = new Float32Array(NP);
+  vx = new Float32Array(NP); vy = new Float32Array(NP); vz = new Float32Array(NP);
+  rho = new Float32Array(NP); hgt = new Float32Array(NP); tone = new Float32Array(NP);
+  scatterSand();
+  if (glOK) makeSandBuffers();
+}
+function scatterSand() {
+  for (let i = 0; i < NP; i++) {
+    rho[i] = Math.cbrt(Math.random());      /* volume pieno, per sempre */
+    hgt[i] = 0.04;
+    vx[i] = 0; vy[i] = 0; vz[i] = 0;
+    if (MODE === "plate") {
+      const a = Math.random() * Math.PI * 2;
+      const r = Math.sqrt(Math.random()) * RT * 0.96;
+      px[i] = Math.cos(a) * r; pz[i] = Math.sin(a) * r; py[i] = 0;
+    } else {
+      const t = Math.random() * 2 - 1;
+      const ph = Math.random() * Math.PI * 2;
+      const st = Math.sqrt(1 - t * t);
+      const r = MODE === "solid" ? SPH_R * 0.55 * (0.4 + 0.6 * rho[i]) : SPH_R * 0.8 * rho[i];
+      px[i] = st * Math.cos(ph) * r; py[i] = t * r; pz[i] = st * Math.sin(ph) * r;
+    }
+  }
+}
+
+/* -- campi figura: tabella radiale 1D (Chladni) o direzionale (sfera/solidi) -- */
+const RT_N = 512;
+function buildPlate(m, n) {
+  const j = JZ[m][n - 1];
+  const tJ = new Float32Array(RT_N), tJm = new Float32Array(RT_N), tJp = new Float32Array(RT_N);
+  let maxA = 1e-9;
+  for (let k = 0; k < RT_N; k++) {
+    const x = j * k / (RT_N - 1);
+    tJ[k] = besselJ(m, x);
+    tJm[k] = m > 0 ? besselJ(m - 1, x) : -besselJ(1, x);
+    tJp[k] = besselJ(m + 1, x);
+    const a = Math.abs(tJ[k]);
+    if (a > maxA) maxA = a;
+  }
+  const inv = 1 / maxA;
+  for (let k = 0; k < RT_N; k++) { tJ[k] *= inv; tJm[k] *= inv; tJp[k] *= inv; }
+  return { kind: "plate", m, n, j, tJ, tJm, tJp, label: "Chladni (" + m + "," + n + ")" };
+}
+
+const FW2 = 144, FH2 = 72, FGRID2 = FW2 * FH2;
+function buildSphere(l) {
+  const rng = mulberry32(l * 7919 + 13);
+  const W = [], PH = [];
+  let wsum = 0;
+  for (let m = 0; m <= l; m++) {
+    const w = Math.pow(rng(), 1.6) + 0.08;
+    W.push(w); wsum += w;
+    PH.push(rng() * Math.PI * 2);
+  }
+  for (let m = 0; m <= l; m++) W[m] /= wsum;
+  const Y = new Float32Array(FGRID2);
+  let maxA = 1e-9;
+  for (let iv = 0; iv < FH2; iv++) {
+    const th = (iv + 0.5) / FH2 * Math.PI;
+    const x = Math.cos(th);
+    for (let iu = 0; iu < FW2; iu++) {
+      const ph = iu / FW2 * Math.PI * 2;
+      let v = 0;
+      for (let m = 0; m <= l; m++) {
+        const Nn = Math.sqrt((2 * l + 1) / (4 * Math.PI) * FACT[l - m] / FACT[l + m] * 2);
+        v += W[m] * Nn * legendreP(l, m, x) * Math.cos(m * ph + PH[m]);
+      }
+      Y[iv * FW2 + iu] = v;
+      const a = Math.abs(v);
+      if (a > maxA) maxA = a;
+    }
+  }
+  const inv = 1 / maxA;
+  const Gu = new Float32Array(FGRID2), Gv = new Float32Array(FGRID2);
+  for (let iv = 0; iv < FH2; iv++) {
+    const ivU = Math.max(0, iv - 1), ivD = Math.min(FH2 - 1, iv + 1);
+    for (let iu = 0; iu < FW2; iu++) {
+      const i = iv * FW2 + iu;
+      Y[i] *= inv;
+      const iuL = (iu - 1 + FW2) % FW2, iuR = (iu + 1) % FW2;
+      const yu = Y[iv * FW2 + iuR] - Y[iv * FW2 + iuL];
+      const yv = Y[ivD * FW2 + iu] - Y[ivU * FW2 + iu];
+      Gu[i] = -2 * Y[i] * yu * FW2 / (Math.PI * 2);
+      Gv[i] = -2 * Y[i] * yv * FH2 / Math.PI;
+    }
+  }
+  return { kind: "sphere", l, Y, Gu, Gv, label: "Modo sferico l=" + l };
+}
+
+function buildSolid(key) {
+  const R = new Float32Array(FGRID2), E = new Float32Array(FGRID2);
+  const Gu = new Float32Array(FGRID2), Gv = new Float32Array(FGRID2);
+  const gap = new Float32Array(FGRID2);
+  const EP = 0.004;
+  for (let iv = 0; iv < FH2; iv++) {
+    const th = (iv + 0.5) / FH2 * Math.PI;
+    const st = Math.sin(th), ct = Math.cos(th);
+    for (let iu = 0; iu < FW2; iu++) {
+      const ph = iu / FW2 * Math.PI * 2;
+      const i = iv * FW2 + iu;
+      const p0 = polyProbe(key, st * Math.cos(ph), ct, st * Math.sin(ph));
+      R[i] = p0.r; gap[i] = p0.gap;
+    }
+  }
+  for (let iv = 0; iv < FH2; iv++) {
+    const th = (iv + 0.5) / FH2 * Math.PI;
+    const st = Math.sin(th), ct = Math.cos(th);
+    for (let iu = 0; iu < FW2; iu++) {
+      const ph = iu / FW2 * Math.PI * 2;
+      const i = iv * FW2 + iu;
+      E[i] = Math.max(0, 1 - gap[i] / 0.18);
+      const pr = polyProbe(key, Math.sin(th + EP) * Math.cos(ph), Math.cos(th + EP), Math.sin(th + EP) * Math.sin(ph)).gap;
+      const pd = polyProbe(key, Math.sin(th - EP) * Math.cos(ph), Math.cos(th - EP), Math.sin(th - EP) * Math.sin(ph)).gap;
+      const pl = polyProbe(key, st * Math.cos(ph - EP), ct, st * Math.sin(ph - EP)).gap;
+      const pR = polyProbe(key, st * Math.cos(ph + EP), ct, st * Math.sin(ph + EP)).gap;
+      Gu[i] = -(pR - pl) * 7.0;
+      Gv[i] = -(pd - pr) * 7.0;
+    }
+  }
+  const name = SOLID_MODES.find(s => s[0] === key)[1];
+  return { kind: "solid", key, R, E, Gu, Gv, label: name };
+}
+
+/* campionamento bilineare dei campi direzionali */
+function samp2(A, u, v) {
+  let u0 = Math.floor(u), v0 = Math.floor(v);
+  const fu = u - u0, fv = v - v0;
+  u0 = ((u0 % FW2) + FW2) % FW2;   /* wrap anche per u negativi (φ∈[−π,π]) */
+  const u1 = (u0 + 1) % FW2;
+  if (v0 < 0) v0 = 0; if (v0 > FH2 - 2) v0 = FH2 - 2;
+  const i00 = v0 * FW2 + u0, i10 = v0 * FW2 + u1, i01 = (v0 + 1) * FW2 + u0, i11 = (v0 + 1) * FW2 + u1;
+  return A[i00] + (A[i10] - A[i00]) * fu + (A[i01] - A[i00]) * fv +
+         (A[i00] - A[i10] - A[i01] + A[i11]) * fu * fv;
+}
+function mixW() { return blend * blend * (3 - 2 * blend); }
+
+/* -- passo SABBIA·CHLADNI: forza −∇(φ²) ANALITICA (niente griglie di forze) -- */
+function stepPlate(dt, t) {
+  const k = Math.min(2.2, dt * 60);
+  const damp = Math.pow(0.8, k);
+  const K = 0.020 * (0.35 + vib) * k;
+  const nAcc = 0.05 * vib * k;
+  const cap = 1.9 * k * RT;
+  const lift = 0.62 * (0.55 + 0.45 * vib);
+  const vthick = 0.22 + 0.10 * vib;
+  const w = mixW();
+  const F = fig, P = figPrev && figPrev.kind === "plate" && w < 1 ? figPrev : null;
+  const rim = RT * 0.985, rim2 = rim * rim;
+  for (let i = 0; i < NP; i++) {
+    const x = px[i], z = pz[i];
+    const rw = Math.hypot(x, z) || 1e-6;
+    const cth = x / rw, sth = z / rw;
+    const ang = Math.atan2(z, x);
+    let ax = 0, az = 0, phi = 0;
+    for (let pass = 0; pass < 2; pass++) {
+      const Fp = pass === 0 ? F : P;
+      if (!Fp) break;
+      const ww = pass === 0 ? (P ? w : 1) : (1 - w);
+      if (ww <= 0) continue;
+      const u = clamp(rw / RT, 0, 1) * (RT_N - 1);
+      const u0 = u | 0, fu = u - u0;
+      const jv = Fp.tJ[u0] + (Fp.tJ[u0 + 1] - Fp.tJ[u0]) * fu;
+      const jmv = Fp.tJm[u0] + (Fp.tJm[u0 + 1] - Fp.tJm[u0]) * fu;
+      const jpv = Fp.tJp[u0] + (Fp.tJp[u0 + 1] - Fp.tJp[u0]) * fu;
+      const ca = Math.cos(Fp.m * ang), sa = Math.sin(Fp.m * ang);
+      const p = jv * ca;
+      const dpdr = (Fp.j / RT) * (jpv - jmv) * 0.5 * ca;
+      const dpdt = -Fp.m * jv * sa;
+      const gx = dpdr * cth - dpdt / rw * sth;
+      const gz = dpdr * sth + dpdt / rw * cth;
+      phi += p * ww;
+      ax += (-2 * p * gx) * ww;
+      az += (-2 * p * gz) * ww;
+    }
+    vx[i] = vx[i] * damp + ax * K + (Math.random() - 0.5) * nAcc;
+    vz[i] = vz[i] * damp + az * K + (Math.random() - 0.5) * nAcc;
+    const sp = Math.abs(vx[i]) + Math.abs(vz[i]);
+    if (sp > cap) { const s = cap / sp; vx[i] *= s; vz[i] *= s; }
+    let nx = x + vx[i] * k, nz = z + vz[i] * k;
+    const nr2 = nx * nx + nz * nz;
+    if (nr2 > rim2) {
+      const r = Math.sqrt(nr2) || 1;
+      nx = nx / r * rim; nz = nz / r * rim;
+      vx[i] *= -0.3; vz[i] *= -0.3;
+    }
+    px[i] = nx; pz[i] = nz;
+    /* creste: crescono sui nodi e MIGRANO con la sabbia (mai collassano) */
+    const ma = Math.abs(phi);
+    const settled = (1 - Math.min(1, ma * 1.8)) * (1 - Math.min(1, sp / cap * 1.6));
+    let h = hgt[i] + (0.020 * settled - 0.060 * Math.max(0, ma * vib - 0.25)) * k;
+    hgt[i] = h < 0 ? 0 : (h > 1 ? 1 : h);
+    py[i] = (rho[i] * 2 - 1) * vthick + hgt[i] * lift;
+    const node = 1 - Math.min(1, ma * 1.5);
+    tone[i] = Math.min(1.4, 0.14 + 0.62 * node * node + 0.75 * hgt[i] +
+               0.06 * Math.sin(t * 6 + i * 1.7));
+  }
+  if (blend < 1) blend = Math.min(1, blend + 0.03);
+}
+
+/* -- passo SABBIA·REALE: molla radiale verso il raggio bersaglio +
+      scivolamento sulle linee nodali. Ogni granello conserva il SUO
+      raggio di volume (rho): la nube resta piena e 3D, il cambio
+      frequenza fa SCIVOLARE la sabbia, non la rigenera. -- */
+function stepSphere(dt, t) {
+  const k = Math.min(2.2, dt * 60);
+  const w = mixW();
+  const F = fig, P = figPrev && figPrev.kind === "sphere" && w < 1 ? figPrev : null;
+  const amp = 0.30 + 0.20 * vib;
+  const breathe = 0.97 + 0.03 * Math.sin(t * 1.7);
+  const fAcc = 0.06 * (0.35 + vib * 0.65) * k;
+  const V = F.Y, VG = F.Gu, VGv = F.Gv;
+  const PV = P ? P.Y : null, PG = P ? P.Gu : null, PGv = P ? P.Gv : null;
+  for (let i = 0; i < NP; i++) {
+    let r = Math.hypot(px[i], py[i], pz[i]) || 1e-6;
+    const th = Math.acos(clamp(py[i] / r, -1, 1));
+    let ph = Math.atan2(pz[i], px[i]);
+    const u = ph / (Math.PI * 2) * FW2, v = th / Math.PI * FH2 - 0.5;
+    let yv = samp2(V, u, v), gu = samp2(VG, u, v), gv = samp2(VGv, u, v);
+    if (PV) {
+      yv = samp2(PV, u, v) * (1 - w) + yv * w;
+      gu = samp2(PG, u, v) * (1 - w) + gu * w;
+      gv = samp2(PGv, u, v) * (1 - w) + gv * w;
+    }
+    const target = rho[i] * (1 + amp * yv) * SPH_R * breathe;
+    r += (target - r) * Math.min(0.5, 0.12 * k);
+    gu = clamp(gu, -3, 3); gv = clamp(gv, -3, 3);
+    ph += gu * fAcc / FW2 * (Math.PI * 2) * 0.25;
+    const th2 = clamp(th + gv * fAcc / FH2 * Math.PI * 0.25, 0.001, Math.PI - 0.001);
+    const st = Math.sin(th2), ct = Math.cos(th2);
+    px[i] = st * Math.cos(ph) * r;
+    py[i] = ct * r;
+    pz[i] = st * Math.sin(ph) * r;
+    const aa = Math.min(1, Math.abs(yv) * 1.3);
+    const node = 1 - aa;
+    tone[i] = Math.min(1.4, 0.22 + 0.60 * aa + 0.30 * node * node + 0.08 * Math.sin(t * 7 + i * 1.7));
+  }
+  if (blend < 1) blend = Math.min(1, blend + 0.03);
+}
+
+/* -- passo SABBIA·SOLIDI: superficie del poliedro + attrazione sugli
+      spigoli (discesa del gap tra le due facce più vicine) -- */
+function stepSolid(dt, t) {
+  const k = Math.min(2.2, dt * 60);
+  const w = mixW();
+  const F = fig, P = figPrev && figPrev.kind === "solid" && w < 1 ? figPrev : null;
+  const breathe = 0.98 + 0.02 * Math.sin(t * 1.9);
+  const fAcc = 0.95 * (0.4 + vib * 0.6) * k;
+  const nAcc = 0.015 * vib * k;
+  const cap = 1.6 * k;
+  for (let i = 0; i < NP; i++) {
+    let r = Math.hypot(px[i], py[i], pz[i]) || 1e-6;
+    const th = Math.acos(clamp(py[i] / r, -1, 1));
+    let ph = Math.atan2(pz[i], px[i]);
+    const u = ph / (Math.PI * 2) * FW2, v = th / Math.PI * FH2 - 0.5;
+    let rv = samp2(F.R, u, v), ev = samp2(F.E, u, v), gu = samp2(F.Gu, u, v), gv = samp2(F.Gv, u, v);
+    if (P) {
+      rv = samp2(P.R, u, v) * (1 - w) + rv * w;
+      ev = samp2(P.E, u, v) * (1 - w) + ev * w;
+      gu = samp2(P.Gu, u, v) * (1 - w) + gu * w;
+      gv = samp2(P.Gv, u, v) * (1 - w) + gv * w;
+    }
+    const target = rv * (0.22 + 0.78 * rho[i]) * SPH_R * breathe * (1 + 0.04 * ev);
+    r += (target - r) * Math.min(0.5, 0.12 * k);
+    gu = clamp(gu, -3, 3) + (Math.random() - 0.5) * nAcc;
+    gv = clamp(gv, -3, 3) + (Math.random() - 0.5) * nAcc;
+    ph += clamp(gu * fAcc, -cap, cap) / FW2 * (Math.PI * 2) * 0.25;
+    const th2 = clamp(th + clamp(gv * fAcc, -cap, cap) / FH2 * Math.PI * 0.25, 0.001, Math.PI - 0.001);
+    const st = Math.sin(th2), ct = Math.cos(th2);
+    px[i] = st * Math.cos(ph) * r;
+    py[i] = ct * r;
+    pz[i] = st * Math.sin(ph) * r;
+    tone[i] = Math.min(1.4, 0.16 + 0.84 * ev * ev + 0.05 * Math.sin(t * 7 + i * 1.7));
+  }
+  if (blend < 1) blend = Math.min(1, blend + 0.03);
+}
+
+function stepSand(dt, t) {
+  if (MODE === "plate") stepPlate(dt, t);
+  else if (MODE === "sphere") stepSphere(dt, t);
+  else stepSolid(dt, t);
+}
+
+/* cambio figura: SOLO scambio di campo + transizione morbida.
+   La sabbia non viene mai rigenerata: migra. */
+function setFigure(idx, instant) {
+  const count = figCount();
+  idx = clamp(idx, 0, count - 1);
+  if (idx === figIdx && !instant) return;
+  figPrev = fig;
+  figIdx = idx;
+  if (MODE === "plate") {
+    const md = PLATE_MODES[idx];
+    fig = buildPlate(md[0], md[1]);
+  } else if (MODE === "sphere") {
+    fig = buildSphere(idx + 1);
+  } else {
+    fig = buildSolid(SOLID_MODES[idx][0]);
+  }
+  blend = instant || !figPrev || figPrev.kind !== fig.kind ? 1 : 0;
+  if (MODE === "plate") for (let i = 0; i < NP; i++) hgt[i] *= 0.85;
+  hudUpdate();
+}
+function figCount() { return MODE === "plate" ? PLATE_MODES.length : MODE === "sphere" ? LMAX : SOLID_MODES.length; }
+function plateFreqToIdx(f) {
+  const L = PLATE_MODES.length - 1;
+  return clamp(Math.round(Math.log(Math.max(20, f) / 20) / Math.log(1000) * L), 0, L);
+}
+function freqToIdx(f) {
+  if (MODE === "plate") return plateFreqToIdx(f);
+  if (MODE === "sphere") return lOfF(f) - 1;
+  return clamp(Math.round(Math.log(Math.max(20, f) / 20) / Math.log(1000) * (SOLID_MODES.length - 1)), 0, SOLID_MODES.length - 1);
+}
+
+
+
+/* ══════════════════════════════════════════════════════════════
+   COMPARTO 5 · RENDER — WebGL: punti sabbia + scie a quad
+   ══════════════════════════════════════════════════════════════ */
+const canvas = $("gl");
+let gl = null, glOK = false;
+let pProg = null, rmProg = null, rmBuf = null;
+let sandBufPos = null, sandBufI = null, posData = null, iData = null;
+
+function compile(type, src) {
+  const s = gl.createShader(type);
+  gl.shaderSource(s, src); gl.compileShader(s);
+  if (!gl.getShaderParameter(s, gl.COMPILE_STATUS)) throw new Error(gl.getShaderInfoLog(s) || "shader");
+  return s;
+}
+function program(vs, fs, attribs, uniforms) {
+  const p = gl.createProgram();
+  gl.attachShader(p, compile(gl.VERTEX_SHADER, vs));
+  gl.attachShader(p, compile(gl.FRAGMENT_SHADER, fs));
+  gl.linkProgram(p);
+  if (!gl.getProgramParameter(p, gl.LINK_STATUS)) throw new Error(gl.getProgramInfoLog(p) || "link");
+  const o = { prog: p };
+  attribs.forEach(a => o[a] = gl.getAttribLocation(p, a));
+  uniforms.forEach(u => o[u] = gl.getUniformLocation(p, u));
+  return o;
+}
+function makeSandBuffers() {
+  posData = new Float32Array(NP * 3);
+  iData = new Float32Array(NP);
+  sandBufPos = gl.createBuffer();
+  gl.bindBuffer(gl.ARRAY_BUFFER, sandBufPos);
+  gl.bufferData(gl.ARRAY_BUFFER, posData, gl.DYNAMIC_DRAW);
+  sandBufI = gl.createBuffer();
+  gl.bindBuffer(gl.ARRAY_BUFFER, sandBufI);
+  gl.bufferData(gl.ARRAY_BUFFER, iData, gl.DYNAMIC_DRAW);
+}
+function initGL() {
+  try {
+    gl = canvas.getContext("webgl", { antialias: true, alpha: true })
+         || canvas.getContext("experimental-webgl");
+    if (!gl) throw new Error("no webgl");
+    pProg = program(
+      "attribute vec3 aPos; attribute float aI;" +
+      "uniform mat4 uMVP; uniform float uSize;" +
+      "varying float vI;" +
+      "void main(){" +
+      "  vI = aI;" +
+      "  vec4 cp = uMVP * vec4(aPos, 1.0);" +
+      "  gl_Position = cp;" +
+      "  gl_PointSize = clamp(uSize / max(cp.w, 0.2), 1.0, 24.0); }",
+      "precision mediump float;" +
+      "uniform vec3 uColA; uniform vec3 uColB; uniform float uAlpha; varying float vI;" +
+      "void main(){" +
+      "  float d = length(gl_PointCoord - 0.5);" +
+      "  float a = exp(-d * d * 9.0);" +
+      "  vec3 col = mix(uColA, uColB, vI);" +
+      "  gl_FragColor = vec4(col * a * uAlpha, 1.0); }",
+      ["aPos", "aI"], ["uMVP", "uSize", "uColA", "uColB", "uAlpha"]);
+    try {
+      rmProg = program(
+        "attribute vec2 aPos; void main(){ gl_Position = vec4(aPos, 0.0, 1.0); }",
+        FS_RAY,
+        ["aPos"],
+        ["uRes","uTime","uCamPos","uCamR","uCamU","uCamF","uTanF","uAspect","uMode","uNT","uPetal","uN1","uM1","uVib","uAlpha"]);
+    } catch (eRay) { rmProg = null; }
+    makeSandBuffers();
+    rmBuf = gl.createBuffer();
+    gl.bindBuffer(gl.ARRAY_BUFFER, rmBuf);
+    gl.bufferData(gl.ARRAY_BUFFER, new Float32Array([-1,-1, 1,-1, 1,1, -1,-1, 1,1, -1,1]), gl.STATIC_DRAW);
+    glOK = true;
+  } catch (e) {
+    glOK = false;
+    $("nogl").style.display = "flex";
+  }
+}
+
+/* -- camera orbitante: FERMA per default, si ferma SUBITO al rilascio -- */
+let yaw = 0.7, pitch = 0.82, dist = 2.7;
+let vyaw = 0, vpitch = 0;
+let autoRotate = false, lastTouch = 0;
+function perspective(fovy, aspect, near, far) {
+  const f = 1 / Math.tan(fovy / 2), nf = 1 / (near - far);
+  return new Float32Array([f / aspect, 0, 0, 0, 0, f, 0, 0, 0, 0, (far + near) * nf, -1, 0, 0, 2 * far * near * nf, 0]);
+}
+function cross(a, b) {
+  return [a[1] * b[2] - a[2] * b[1], a[2] * b[0] - a[0] * b[2], a[0] * b[1] - a[1] * b[0]];
+}
+function lookAt(ex, ey, ez) {
+  const zl = Math.hypot(ex, ey, ez) || 1;
+  const z = [ex / zl, ey / zl, ez / zl];
+  const f = [-z[0], -z[1], -z[2]];
+  let x = cross(f, [0, 1, 0]);
+  const xl = Math.hypot(x[0], x[1], x[2]) || 1;
+  x = [x[0] / xl, x[1] / xl, x[2] / xl];
+  const y = cross(z, x);
+  return new Float32Array([
+    x[0], y[0], z[0], 0,
+    x[1], y[1], z[1], 0,
+    x[2], y[2], z[2], 0,
+    -(x[0] * ex + x[1] * ey + x[2] * ez),
+    -(y[0] * ex + y[1] * ey + y[2] * ez),
+    -(z[0] * ex + z[1] * ey + z[2] * ez), 1
+  ]);
+}
+function mul(a, b) {
+  const o = new Float32Array(16);
+  for (let c = 0; c < 4; c++) {
+    for (let r = 0; r < 4; r++) {
+      o[c * 4 + r] = a[r] * b[c * 4] + a[4 + r] * b[c * 4 + 1] + a[8 + r] * b[c * 4 + 2] + a[12 + r] * b[c * 4 + 3];
+    }
+  }
+  return o;
+}
+const FOV = 42 * Math.PI / 180;
+function camMVP() {
+  const ce = Math.cos(pitch);
+  const ex = Math.sin(yaw) * ce * dist, ey = Math.sin(pitch) * dist, ez = Math.cos(yaw) * ce * dist;
+  return mul(perspective(FOV, canvas.width / Math.max(1, canvas.height), 0.1, 30), lookAt(ex, ey, ez));
+}
+/* UNICO raggio della camera per tutti gli urti */
+function camRay(nx, ny) {
+  const tx = nx * 2 - 1, ty = 1 - ny * 2;
+  const tanHF = Math.tan(FOV / 2);
+  const ce = Math.cos(pitch);
+  const ex = Math.sin(yaw) * ce * dist, ey = Math.sin(pitch) * dist, ez = Math.cos(yaw) * ce * dist;
+  const zl = Math.hypot(ex, ey, ez);
+  const f = [-ex / zl, -ey / zl, -ez / zl];
+  let r = cross(f, [0, 1, 0]);
+  const rl = Math.hypot(r[0], r[1], r[2]) || 1;
+  r = [r[0] / rl, r[1] / rl, r[2] / rl];
+  const u = cross(r, f);
+  const asp = canvas.width / Math.max(1, canvas.height);
+  let d = [
+    f[0] + r[0] * tx * tanHF * asp + u[0] * ty * tanHF,
+    f[1] + r[1] * tx * tanHF * asp + u[1] * ty * tanHF,
+    f[2] + r[2] * tx * tanHF * asp + u[2] * ty * tanHF
+  ];
+  const dl = Math.hypot(d[0], d[1], d[2]);
+  d = [d[0] / dl, d[1] / dl, d[2] / dl];
+  return { ex, ey, ez, d };
+}
+function rayPlate(nx, ny) {
+  const c = camRay(nx, ny);
+  if (c.d[1] >= -1e-4) return null;
+  const t = -c.ey / c.d[1];
+  const hx = c.ex + c.d[0] * t, hz = c.ez + c.d[2] * t;
+  if (hx * hx + hz * hz > 2.2) return null;
+  return [hx, hz];
+}
+function rayOrb(nx, ny) {
+  const c = camRay(nx, ny);
+  const b = 2 * (c.ex * c.d[0] + c.ey * c.d[1] + c.ez * c.d[2]);
+  const cc = c.ex * c.ex + c.ey * c.ey + c.ez * c.ez - 1.1 * 1.1;
+  const disc = b * b - 4 * cc;
+  if (disc < 0) return null;
+  const t = (-b - Math.sqrt(disc)) / 2;
+  if (t < 0) return null;
+  const X = c.ex + c.d[0] * t, Y = c.ey + c.d[1] * t, Z = c.ez + c.d[2] * t;
+  const il = 1 / Math.hypot(X, Y, Z);
+  let phi = Math.atan2(Z * il, X * il);
+  if (phi < 0) phi += Math.PI * 2;
+  const theta = Math.acos(clamp(Y * il, -1, 1));
+  return [phi / (Math.PI * 2) * FW2, theta / Math.PI * FH2 - 0.5];
+}
+
+/* -- temi colore -- */
+const THEMES = [
+  ["Ciano",    [0.10, 0.45, 1.00], [0.75, 1.00, 1.00]],
+  ["Oro",      [1.00, 0.42, 0.08], [1.00, 0.96, 0.62]],
+  ["Magenta",  [0.75, 0.10, 0.60], [1.00, 0.62, 0.95]],
+  ["Smeraldo", [0.05, 0.55, 0.30], [0.72, 1.00, 0.80]],
+  ["Ghiaccio", [0.18, 0.32, 0.95], [0.92, 0.97, 1.00]],
+  ["Fuoco",    [1.00, 0.22, 0.02], [1.00, 0.83, 0.28]],
+  ["Acqua",    [0.00, 0.32, 0.95], [0.55, 0.95, 1.00]],
+  ["Fumo",     [0.34, 0.37, 0.45], [0.93, 0.94, 0.98]]
+];
+let themeIdx = 0;
+function setTheme(i) {
+  themeIdx = i;
+  $("bTheme").textContent = "🎨 " + THEMES[i][0];
+}
+
+function renderFrame(now, dt) {
+  if (!glOK) return;
+  const t = now / 1000;
+  const flick = 0.92 + 0.05 * Math.sin(t * 37) + 0.03 * Math.sin(t * 8.3);
+  const TH = THEMES[themeIdx];
+  gl.viewport(0, 0, canvas.width, canvas.height);
+  gl.clearColor(0, 0, 0, 0);
+  gl.clear(gl.COLOR_BUFFER_BIT);
+  gl.enable(gl.BLEND);
+  gl.blendFunc(gl.ONE, gl.ONE);
+  gl.disable(gl.DEPTH_TEST);
+  const mvp = camMVP();
+  /* ELEMENTO ATTIVO = SOLO L'ELEMENTO ("fumo e basta"):
+     la sabbia sparisce, lo schermo appartiene all'elemento volumetrico */
+  if (elementOn) {
+    drawElement(elementOn === "fire" ? 1 : elementOn === "water" ? 2 : 3, t);
+    return;
+  }
+  /* SABBIA: un solo percorso di disegno per ogni modalità */
+  for (let i = 0; i < NP; i++) {
+    posData[i * 3] = px[i]; posData[i * 3 + 1] = py[i]; posData[i * 3 + 2] = pz[i];
+    iData[i] = tone[i];
+  }
+  gl.bindBuffer(gl.ARRAY_BUFFER, sandBufPos);
+  gl.bufferSubData(gl.ARRAY_BUFFER, 0, posData);
+  gl.bindBuffer(gl.ARRAY_BUFFER, sandBufI);
+  gl.bufferSubData(gl.ARRAY_BUFFER, 0, iData);
+  const drawPass = (size, alpha) => {
+    gl.useProgram(pProg.prog);
+    gl.uniformMatrix4fv(pProg.uMVP, false, mvp);
+    gl.uniform1f(pProg.uSize, size);
+    gl.uniform3f(pProg.uColA, TH[1][0], TH[1][1], TH[1][2]);
+    gl.uniform3f(pProg.uColB, TH[2][0], TH[2][1], TH[2][2]);
+    gl.uniform1f(pProg.uAlpha, alpha * flick);
+    gl.bindBuffer(gl.ARRAY_BUFFER, sandBufPos);
+    gl.enableVertexAttribArray(pProg.aPos);
+    gl.vertexAttribPointer(pProg.aPos, 3, gl.FLOAT, false, 0, 0);
+    gl.bindBuffer(gl.ARRAY_BUFFER, sandBufI);
+    gl.enableVertexAttribArray(pProg.aI);
+    gl.vertexAttribPointer(pProg.aI, 1, gl.FLOAT, false, 0, 0);
+    gl.drawArrays(gl.POINTS, 0, NP);
+  };
+  drawPass(30, 0.07);
+  drawPass(12, 0.55);
+}
+
+const FS_RAY = [
+  "#ifdef GL_FRAGMENT_PRECISION_HIGH",
+  "precision highp float;",
+  "#else",
+  "precision mediump float;",
+  "#endif",
+  "uniform vec2 uRes; uniform float uTime;",
+  "uniform vec3 uCamPos; uniform vec3 uCamR; uniform vec3 uCamU; uniform vec3 uCamF;",
+  "uniform float uTanF; uniform float uAspect;",
+  "uniform float uMode; uniform float uNT; uniform float uPetal; uniform float uN1; uniform float uM1;",
+  "uniform float uVib; uniform float uAlpha;",
+  "const float PI = 3.14159265;",
+  "float hash(vec3 p){",
+  "  return fract(sin(dot(p, vec3(127.1, 311.7, 74.7))) * 43758.5453); }",
+  "float noise(vec3 p){ vec3 i = floor(p), f = fract(p); f = f*f*(3.0-2.0*f);",
+  "  return mix(mix(mix(hash(i),hash(i+vec3(1,0,0)),f.x), mix(hash(i+vec3(0,1,0)),hash(i+vec3(1,1,0)),f.x), f.y),",
+  "             mix(mix(hash(i+vec3(0,0,1)),hash(i+vec3(1,0,1)),f.x), mix(hash(i+vec3(0,1,1)),hash(i+vec3(1,1,1)),f.x), f.y), f.z); }",
+  "float fbm(vec3 p){ float v = 0.0, a = 0.5;",
+  "  for(int i=0;i<3;i++){ v += a*noise(p); p = p*2.13 + vec3(1.7); a *= 0.5; } return v; }",
+  "/* FUOCO: lingue di fiamma continue - uNT = numero di lingue dalla frequenza */",
+  "float densFire(vec3 p){",
+  "  float y = p.y + 0.75;",
+  "  if(y < 0.0 || y > 2.9) return 0.0;",
+  "  float r = length(p.xz);",
+  "  if(r > 1.4) return 0.0;",
+  "  float ang = atan(p.z, p.x);",
+  "  float tongue = 0.62 + 0.38*pow(abs(cos(uNT*ang*0.5 + uTime*0.35)), 1.5);",
+  "  float re = tongue*max(0.03, 0.62 - 0.14*y);",
+  "  float n = fbm(vec3(p.x*2.4, p.y*2.6 - uTime*2.9, p.z*2.4));",
+  "  float d = re - r + (n - 0.5)*1.1;",
+  "  d = clamp(d*2.4, 0.0, 1.0);",
+  "  return d * (1.0 - smoothstep(0.9, 2.95, y)) * smoothstep(0.0, 0.12, y); }",
+  "vec3 colFire(float d){",
+  "  vec3 c = mix(vec3(0.55,0.03,0.0), vec3(1.0,0.45,0.05), d);",
+  "  c = mix(c, vec3(1.0,0.9,0.45), smoothstep(0.55,0.95,d));",
+  "  return mix(c, vec3(1.0,1.0,0.9), smoothstep(0.9,1.0,d)); }",
+  "/* ACQUA: corona d'onda continua - uPetal = petali dalla frequenza */",
+  "float densWater(vec3 p){",
+  "  float y = p.y + 0.72;",
+  "  if(y < 0.0 || y > 2.4) return 0.0;",
+  "  float r = length(p.xz);",
+  "  if(r < 0.3 || r > 1.45) return 0.0;",
+  "  float ang = atan(p.z, p.x);",
+  "  float pet = pow(max(0.0, 0.5 + 0.5*cos(uPetal*ang)), 4.0);",
+  "  if(pet < 0.02) return 0.0;",
+  "  float xr = (r - 0.45)/0.85;",
+  "  float hj = (1.70 + 0.45*pet + 0.30*uVib)*(1.0 - xr*xr);",
+  "  float d = exp(-pow((y - hj)*8.0, 2.0));",
+  "  d *= 0.6 + 0.5*noise(vec3(p.x*9.0, p.y*9.0 - uTime*3.5, p.z*9.0));",
+  "  return clamp(d*pet*1.6, 0.0, 1.0); }",
+  "vec3 colWater(float d){",
+  "  vec3 c = mix(vec3(0.05,0.25,0.8), vec3(0.4,0.9,1.0), d);",
+  "  return mix(c, vec3(0.95,1.0,1.0), smoothstep(0.7,1.0,d)); }",
+  "/* FUMO: nubi continue a tutto schermo - le linee nodali di Chladni",
+  "   (uN1,uM1 dalla frequenza) si ILLUMINANO dentro il vapore */",
+  "float densSmoke(vec3 p){",
+  "  float y = p.y + 0.85;",
+  "  if(y < 0.0 || y > 4.8) return 0.0;",
+  "  float rad = length(vec3(p.x, p.y*0.7, p.z));",
+  "  if(rad > 3.4) return 0.0;",
+  "  vec3 q = vec3(p.x*1.15, p.y*0.95 - uTime*0.34, p.z*1.15);",
+  "  float n = fbm(q*1.35);",
+  "  float env = (1.0 - smoothstep(0.7, 3.4, rad)) * smoothstep(0.0, 0.6, y);",
+  "  return clamp((n*2.2 - 0.30)*env, 0.0, 1.0); }",
+  "float glowSmoke(vec3 p){",
+  "  float pat = cos(uN1*PI*p.x/1.5)*cos(uM1*PI*p.z/1.5)",
+  "            - cos(uM1*PI*p.x/1.5)*cos(uN1*PI*p.z/1.5);",
+  "  return exp(-pat*pat*24.0) * (0.25 + 0.75*uVib); }",
+  "void main(){",
+  "  vec2 uv = (gl_FragCoord.xy/uRes)*2.0 - 1.0; uv.x *= uAspect;",
+  "  vec3 rd = normalize(uCamF + uCamR*(uv.x*uTanF) + uCamU*(uv.y*uTanF));",
+  "  vec3 oc = uCamPos - vec3(0.0, 0.2, 0.0);",
+  "  float b = dot(oc, rd);",
+  "  float RR = (uMode > 2.5) ? 12.96 : 4.84;",
+  "  float disc = b*b - (dot(oc,oc) - RR);",
+  "  if(disc < 0.0){ gl_FragColor = vec4(0.0); return; }",
+  "  float sq = sqrt(disc);",
+  "  float t0 = max(-b - sq, 0.0);",
+  "  float t1 = min(-b + sq, 8.0);",
+  "  float dt = (t1 - t0)/48.0;",
+  "  vec3 acc = vec3(0.0); float T = 1.0;",
+  "  float t = t0 + dt*fract(sin(dot(gl_FragCoord.xy*0.01, vec2(12.9898,78.233)))*43758.5453);",
+  "  for(int i=0;i<48;i++){",
+  "    if(T < 0.02 || t > t1) break;",
+  "    vec3 p = uCamPos + rd*t;",
+  "    float d = 0.0; vec3 col = vec3(0.0); float glow = 0.0;",
+  "    if(uMode < 1.5){ d = densFire(p); col = colFire(d); }",
+  "    else if(uMode < 2.5){ d = densWater(p); col = colWater(d); }",
+  "    else { d = densSmoke(p); glow = glowSmoke(p);",
+  "           col = mix(vec3(0.44,0.46,0.52), vec3(1.0,1.0,1.0), d*0.5 + glow*0.85); }",
+  "    if(d > 0.004){",
+  "      float a = clamp(d*dt*uAlpha*13.0, 0.0, 1.0);",
+  "      acc += T * col * a;",
+  "      T *= 1.0 - a; }",
+  "    t += dt; }",
+  "  gl_FragColor = vec4(acc, 1.0 - T); }"
+].join("\n");
+
+let elementOn = null;
+
+/* disegno dell'elemento volumetrico: un unico pass raymarching,
+   niente particelle — fiamme, getti e nubi sono campi di densità */
+function drawElement(mode, t) {
+  if (!rmProg) return;
+  const ce2 = Math.cos(pitch);
+  const ex = Math.sin(yaw) * ce2 * dist, ey = Math.sin(pitch) * dist, ez = Math.cos(yaw) * ce2 * dist;
+  const zl = Math.hypot(ex, ey, ez) || 1;
+  const Fv = [-ex / zl, -ey / zl, -ez / zl];
+  let Rv = cross(Fv, [0, 1, 0]);
+  const rl = Math.hypot(Rv[0], Rv[1], Rv[2]) || 1;
+  Rv = [Rv[0] / rl, Rv[1] / rl, Rv[2] / rl];
+  const Uv = cross([ex / zl, ey / zl, ez / zl], Rv);
+  gl.blendFunc(gl.ONE, mode === 3 ? gl.ONE_MINUS_SRC_ALPHA : gl.ONE);
+  gl.useProgram(rmProg.prog);
+  gl.uniform2f(rmProg.uRes, canvas.width, canvas.height);
+  gl.uniform1f(rmProg.uTime, t % 600);
+  gl.uniform3f(rmProg.uCamPos, ex, ey, ez);
+  gl.uniform3f(rmProg.uCamR, Rv[0], Rv[1], Rv[2]);
+  gl.uniform3f(rmProg.uCamU, Uv[0], Uv[1], Uv[2]);
+  gl.uniform3f(rmProg.uCamF, Fv[0], Fv[1], Fv[2]);
+  gl.uniform1f(rmProg.uTanF, Math.tan(FOV / 2));
+  gl.uniform1f(rmProg.uAspect, canvas.width / Math.max(1, canvas.height));
+  gl.uniform1f(rmProg.uMode, mode);
+  const fq = Math.max(20, displayFreq);
+  gl.uniform1f(rmProg.uNT, clamp(Math.round(fq / 220), 1, 14));
+  gl.uniform1f(rmProg.uPetal, clamp(Math.round(fq / 300), 2, 18));
+  const kk = Math.log(Math.max(60, fq) / 60) / Math.log(20000 / 60);
+  let n1 = 1 + Math.floor(kk * 5.99);
+  let m1 = 2 + Math.floor(((kk * 7.13) % 1) * 5.99);
+  if (m1 === n1) m1 = n1 + 1;
+  gl.uniform1f(rmProg.uN1, n1);
+  gl.uniform1f(rmProg.uM1, m1);
+  gl.uniform1f(rmProg.uVib, vib);
+  gl.uniform1f(rmProg.uAlpha, mode === 3 ? 0.85 : 1.0);
+  gl.bindBuffer(gl.ARRAY_BUFFER, rmBuf);
+  gl.enableVertexAttribArray(rmProg.aPos);
+  gl.vertexAttribPointer(rmProg.aPos, 2, gl.FLOAT, false, 0, 0);
+  gl.drawArrays(gl.TRIANGLES, 0, 6);
+  gl.blendFunc(gl.ONE, gl.ONE);
+}
+
+/* ══════════════════════════════════════════════════════════════
+   COMPARTO 6 · AUDIO — tono, microfono, file → frequenza viva
+   ══════════════════════════════════════════════════════════════ */
+let actx = null, analyser = null, freqData = null;
+let osc = null, oscGain = null, micStream = null, micSrc = null;
+let toneOn = false, micOn = false;
+let fileOn = false, fileURL = null, fileEl = null, fileSrc = null;
+let micCand = -1, micCandT = 0;
+
+function ensureCtx() {
+  if (!actx) actx = new (window.AudioContext || window.webkitAudioContext)();
+  if (actx.state === "suspended") actx.resume();
+  if (!analyser) {
+    analyser = actx.createAnalyser();
+    analyser.fftSize = 4096;
+    analyser.smoothingTimeConstant = 0.7;
+    freqData = new Uint8Array(analyser.frequencyBinCount);
+  }
+}
+function sliderHz() { return 20 * Math.pow(1000, $("freq").value / 1000); }
+function setToneFreq(f) { if (osc) osc.frequency.value = f; }
+function startTone() {
+  ensureCtx();
+  stopMic();
+  osc = actx.createOscillator();
+  oscGain = actx.createGain();
+  osc.type = "sine";
+  osc.frequency.value = sliderHz();
+  oscGain.gain.value = 0.12;
+  osc.connect(oscGain);
+  oscGain.connect(actx.destination);
+  oscGain.connect(analyser);
+  osc.start();
+  toneOn = true;
+  $("bTone").classList.add("on");
+  toast("♪ Tono attivo: " + Math.round(sliderHz()) + " Hz · " + noteName(sliderHz()));
+}
+function stopTone() {
+  if (osc) { try { osc.stop(); } catch (e) {} osc = null; }
+  toneOn = false;
+  $("bTone").classList.remove("on");
+}
+async function startMic() {
+  stopTone();
+  stopFile();
+  try {
+    ensureCtx();
+    if (!navigator.mediaDevices || !navigator.mediaDevices.getUserMedia) throw new Error("navigatore non supportato");
+    micStream = await navigator.mediaDevices.getUserMedia({ audio: true });
+    micSrc = actx.createMediaStreamSource(micStream);
+    micSrc.connect(analyser);
+    micOn = true;
+    $("bMic").classList.add("on");
+    toast("🎤 Microfono attivo: la musica sceglie la figura");
+  } catch (e) {
+    toast("🎤 Mic non disponibile: " + (e && e.name ? e.name : "errore") + " — serve https:// o localhost");
+  }
+}
+function stopMic() {
+  if (micStream) { micStream.getTracks().forEach(t => t.stop()); micStream = null; }
+  micOn = false;
+  $("bMic").classList.remove("on");
+  $("micNote").textContent = "";
+}
+function startFile(file) {
+  ensureCtx();
+  stopMic(); stopTone(); stopFile();
+  try {
+    fileURL = URL.createObjectURL(file);
+    fileEl = new Audio();
+    fileEl.src = fileURL;
+    fileEl.loop = true;
+    fileSrc = actx.createMediaElementSource(fileEl);
+    fileSrc.connect(analyser);
+    fileSrc.connect(actx.destination);
+    const p = fileEl.play();
+    if (p && p.catch) p.catch(() => {});
+    fileOn = true;
+    $("bFile").classList.add("on");
+    toast("📁 " + (file.name || "musica") + " — la musica sceglie la figura");
+  } catch (e) {
+    stopFile();
+    toast("📁 Impossibile riprodurre il file");
+  }
+}
+function stopFile() {
+  if (fileEl) { try { fileEl.pause(); } catch (e) {} fileEl = null; }
+  if (fileSrc) { try { fileSrc.disconnect(); } catch (e) {} fileSrc = null; }
+  if (fileURL) { try { URL.revokeObjectURL(fileURL); } catch (e) {} fileURL = null; }
+  fileOn = false;
+  $("bFile").classList.remove("on");
+  $("micNote").textContent = "";
+}
+function analyzeMic() {
+  analyser.getByteFrequencyData(freqData);
+  const binHz = actx.sampleRate / analyser.fftSize;
+  let sum = 0, n = 0;
+  for (let hz = 50; hz < 8000; hz += binHz) { sum += freqData[Math.round(hz / binHz)]; n++; }
+  const level = n ? (sum / n) / 255 : 0;
+  let best = 0, bestVal = 40;
+  const lo = Math.max(1, Math.floor(20 / binHz));
+  const hi = Math.min(freqData.length - 1, Math.ceil(16000 / binHz));
+  for (let i = lo; i <= hi; i++) {
+    if (freqData[i] > bestVal) { bestVal = freqData[i]; best = i; }
+  }
+  const domFreq = bestVal > 45 ? best * binHz : 0;
+  if (domFreq > 0) displayFreq = domFreq;
+  const mn = $("micNote");
+  if (domFreq > 0) mn.textContent = (fileOn ? "📁 " : "🎤 ") + Math.round(domFreq) + " Hz · " + noteName(domFreq);
+  else mn.textContent = (fileOn ? "📁 musica · " : "🎤 ") + "in ascolto…";
+  if (domFreq > 0) {
+    const wanted = freqToIdx(domFreq);
+    const now = performance.now();
+    if (wanted !== micCand) { micCand = wanted; micCandT = now; }
+    else if (wanted !== figIdx && now - micCandT > 220) setFigure(wanted);
+  }
+  return level;
+}
+
+/* ══════════════════════════════════════════════════════════════
+   COMPARTO 7 · LOOP
+   ══════════════════════════════════════════════════════════════ */
+let lastT = 0;
+let demoOn = false, demoT = 0;
+function loop(now) {
+  const dt = Math.min(0.05, Math.max(0.001, (now - (lastT || now - 16)) / 1000));
+  lastT = now;
+  if ((micOn || fileOn) && analyser) {
+    const level = analyzeMic();
+    vib += (Math.min(1, 0.15 + level * 2.6) - vib) * 0.12;
+  } else if (toneOn) {
+    vib += (0.55 - vib) * 0.06;
+  } else {
+    vib += (0.3 - vib) * 0.02;
+  }
+  stepSand(dt, now / 1000);
+  if (demoOn && now - demoT > 4200) {
+    demoT = now;
+    setFigure((figIdx + 1) % figCount());
+  }
+  if (autoRotate && now - lastTouch > 2600) {
+    vyaw += (0.22 - vyaw) * 0.02;
+  } else if (now - lastTouch > 2600) {
+    vyaw *= 0.94; vpitch *= 0.94;
+  }
+  yaw += vyaw * dt;
+  pitch = clamp(pitch + vpitch * dt, 0.12, 1.5);
+  if (now - lastTouch > 2600) vpitch *= 0.94;
+  renderFrame(now, dt);
+  requestAnimationFrame(loop);
+}
+
+/* ══════════════════════════════════════════════════════════════
+   COMPARTO 8 · INTERAZIONE — tocco, pinch, rotella
+   ══════════════════════════════════════════════════════════════ */
+const pointers = new Map();
+let pinchD0 = 0, dist0 = 0;
+canvas.addEventListener("pointerdown", e => {
+  canvas.setPointerCapture(e.pointerId);
+  pointers.set(e.pointerId, { x: e.clientX, y: e.clientY, sx: e.clientX, sy: e.clientY, moved: false });
+  lastTouch = performance.now();
+  vyaw = 0; vpitch = 0;
+  if (pointers.size === 2) {
+    const ps = [...pointers.values()];
+    pinchD0 = Math.hypot(ps[0].x - ps[1].x, ps[0].y - ps[1].y);
+    dist0 = dist;
+  }
+  canvas.classList.add("drag");
+});
+canvas.addEventListener("pointermove", e => {
+  const p = pointers.get(e.pointerId);
+  if (!p) return;
+  const dx = e.clientX - p.x, dy = e.clientY - p.y;
+  p.x = e.clientX; p.y = e.clientY;
+  if (Math.abs(e.clientX - p.sx) + Math.abs(e.clientY - p.sy) > 6) p.moved = true;
+  if (pointers.size === 1) {
+    yaw -= dx * 0.006;
+    pitch = clamp(pitch + dy * 0.005, 0.12, 1.5);
+    vyaw = -dx * 0.25; vpitch = dy * 0.2;
+  } else if (pointers.size === 2) {
+    const ps = [...pointers.values()];
+    const d = Math.hypot(ps[0].x - ps[1].x, ps[0].y - ps[1].y);
+    if (pinchD0 > 0) dist = clamp(dist0 * pinchD0 / Math.max(20, d), 1.55, 5.5);
+  }
+  lastTouch = performance.now();
+});
+function endPointer(e) {
+  const p = pointers.get(e.pointerId);
+  pointers.delete(e.pointerId);
+  canvas.classList.remove("drag");
+  if (p && !p.moved && pointers.size === 0) {
+    const r = canvas.getBoundingClientRect();
+    const nx = (e.clientX - r.left) / r.width, ny = (e.clientY - r.top) / r.height;
+    if (MODE === "plate") {
+      const hit = rayPlate(nx, ny);
+      if (hit) {
+        impulsePlate(hit[0], hit[1]);
+        toast("✨ Sabbia scossa");
+      }
+    } else {
+      const hit = rayOrb(nx, ny);
+      if (hit) {
+        impulseOrb(hit[0], hit[1]);
+        toast("✨ Impulso sulla figura");
+      }
+    }
+  }
+  /* STOP IMMEDIATO al rilascio: niente inerzia (mal di testa) */
+  if (pointers.size === 0) { vyaw = 0; vpitch = 0; }
+  lastTouch = performance.now();
+}
+canvas.addEventListener("pointerup", endPointer);
+canvas.addEventListener("pointercancel", endPointer);
+canvas.addEventListener("wheel", e => {
+  e.preventDefault();
+  dist = clamp(dist + (e.deltaY > 0 ? 0.22 : -0.22), 1.55, 5.5);
+  lastTouch = performance.now();
+}, { passive: false });
+
+function impulsePlate(wx, wz) {
+  for (let i = 0; i < NP; i++) {
+    const dx = px[i] - wx, dz = pz[i] - wz;
+    const d2 = dx * dx + dz * dz;
+    if (d2 < 0.03) {
+      const d = Math.sqrt(d2) || 1;
+      const push = (0.14 - d) * 3.0;
+      px[i] += dx / d * push + (Math.random() - 0.5) * 0.02;
+      pz[i] += dz / d * push + (Math.random() - 0.5) * 0.02;
+      hgt[i] *= 0.5;
+    }
+  }
+}
+function impulseOrb(gu, gv) {
+  for (let i = 0; i < NP; i++) {
+    if (MODE === "sphere") continue; /* la nube non si tocca: resta piena */
+    const r0 = Math.hypot(px[i], py[i], pz[i]) || 1e-6;
+    const u = Math.atan2(pz[i], px[i]) / (Math.PI * 2) * FW2;
+    let duv = u - gu;
+    if (duv > FW2 / 2) duv -= FW2; if (duv < -FW2 / 2) duv += FW2;
+    const th = Math.acos(clamp(py[i] / r0, -1, 1));
+    const dv = th / Math.PI * FH2 - 0.5 - gv;
+    const d2 = duv * duv + dv * dv;
+    if (d2 < 90) {
+      const d = Math.sqrt(d2) || 1;
+      const push = (10 - d) * 0.06;
+      const ph = Math.atan2(pz[i], px[i]) + duv / d * push / FW2 * Math.PI * 2;
+      const th2 = clamp(th + dv / d * push / FH2 * Math.PI, 0.001, Math.PI - 0.001);
+      px[i] = Math.sin(th2) * Math.cos(ph) * r0;
+      py[i] = Math.cos(th2) * r0;
+      pz[i] = Math.sin(th2) * Math.sin(ph) * r0;
+      rho[i] = Math.cbrt(Math.random());
+    }
+  }
+}
+
+function resize() {
+  const dpr = Math.min(2, window.devicePixelRatio || 1);
+  canvas.width = Math.round(canvas.clientWidth * dpr);
+  canvas.height = Math.round(canvas.clientHeight * dpr);
+}
+window.addEventListener("resize", resize);
+
+/* ══════════════════════════════════════════════════════════════
+   COMPARTO 9 · COMANDI
+   ══════════════════════════════════════════════════════════════ */
+function hudUpdate() {
+  if (!fig) return;
+  const f = Math.round(displayFreq);
+  $("hudMode").innerHTML = "<b>" + (MODE === "plate" ? "🌀 " : MODE === "solid" ? "🧊 " : "🔬 ") + fig.label + "</b> · " +
+    f + " Hz · " + noteName(f) + " · " + NP.toLocaleString("it-IT") + " granelli · ELEMENTI PURI v28";
+}
+$("freq").addEventListener("input", () => {
+  const f = sliderHz();
+  displayFreq = f;
+  $("freqOut").textContent = Math.round(f) + " Hz · " + noteName(f);
+  setToneFreq(f);
+  setFigure(freqToIdx(f));
+  hudUpdate();
+});
+$("freqOut").textContent = Math.round(sliderHz()) + " Hz · " + noteName(sliderHz());
+
+const PRESETS = [
+  ["La", 110], ["La₂", 220], ["La₃", 440], ["La₄", 880],
+  ["2k", 2000], ["5k", 5000], ["10k", 10000], ["16k", 16000]
+];
+for (const [name, f] of PRESETS) {
+  const b = document.createElement("button");
+  b.className = "btn";
+  b.textContent = name;
+  b.addEventListener("click", () => {
+    $("freq").value = Math.round(1000 * Math.log(f / 20) / Math.log(1000));
+    $("freq").dispatchEvent(new Event("input"));
+    if (!toneOn) startTone(); else setToneFreq(f);
+    toast("♪ " + name + " · " + Math.round(f) + " Hz");
+  });
+  $("presets").appendChild(b);
+}
+const MANDALAS = [["🌹6", 19], ["🌹8", 17], ["🌹9", 20], ["🌹10", 23]];
+for (const [name, idx] of MANDALAS) {
+  const b = document.createElement("button");
+  b.className = "btn";
+  b.textContent = name;
+  b.addEventListener("click", () => {
+    $("freq").value = Math.round(1000 * idx / (PLATE_MODES.length - 1));
+    $("freq").dispatchEvent(new Event("input"));
+    if (!toneOn) startTone(); else setToneFreq(sliderHz());
+    toast(name + " Rosone: " + PLATE_MODES[idx][0] + " petali · " + PLATE_MODES[idx][1] + " anelli");
+  });
+  $("presets").appendChild(b);
+}
+$("bTone").addEventListener("click", () => { if (toneOn) { stopTone(); toast("⏹ Tono fermo"); } else startTone(); });
+$("bMic").addEventListener("click", () => { if (micOn) { stopMic(); toast("🎤 Mic spento"); } else startMic(); });
+$("bFile").addEventListener("click", () => { if (fileOn) { stopFile(); toast("📁 File fermato"); } else $("fileIn").click(); });
+$("fileIn").addEventListener("change", (e) => {
+  const f = e.target.files && e.target.files[0];
+  if (f) startFile(f);
+  e.target.value = "";
+});
+$("bFront").addEventListener("click", () => {
+  yaw = 0.7; pitch = 0.82; dist = 2.7;
+  vyaw = 0; vpitch = 0;
+  lastTouch = performance.now();
+  toast("🎯 Vista frontale ripristinata");
+});
+const ELEMS = [["bFire", 5, "fire", "🔥 Fuoco"], ["bWater", 6, "water", "💧 Acqua"], ["bSmoke", 7, "smoke", "💨 Fumo"]];
+for (const [id, ti, key, nome] of ELEMS) {
+  $(id).addEventListener("click", () => {
+    if (elementOn === key) {
+      elementOn = null;
+      $(id).classList.remove("on");
+      toast(nome + " spento");
+    } else {
+      ["bFire", "bWater", "bSmoke"].forEach(x => $(x).classList.remove("on"));
+      setTheme(ti);
+      elementOn = key;
+      $(id).classList.add("on");
+      toast(key === "fire" ? "🔥 FUOCO: lingue di fiamma — la frequenza cambia quante sono"
+           : key === "water" ? "💧 ACQUA: corona d'onda — la frequenza cambia i petali"
+           : "💨 FUMO: riempie lo schermo e disegna le figure con la frequenza");
+    }
+  });
+}
+$("bScatter").addEventListener("click", () => {
+  scatterSand();
+  toast("✨ Granelli ridistribuiti");
+});
+$("bDemo").addEventListener("click", () => {
+  demoOn = !demoOn;
+  $("bDemo").classList.toggle("on", demoOn);
+  demoT = performance.now();
+  toast(demoOn ? "🎬 Demo: la figura cambia da sola" : "🎬 Demo fermata");
+});
+$("bAuto").addEventListener("click", () => {
+  autoRotate = !autoRotate;
+  if (!autoRotate) { vyaw = 0; vpitch = 0; }
+  $("bAuto").classList.toggle("on", autoRotate);
+  toast(autoRotate ? "🔁 Auto-rotazione ATTIVA" : "🔒 Vista FISSA — ruota solo tu col dito");
+});
+$("bMode").addEventListener("click", () => {
+  MODE = MODE === "plate" ? "sphere" : MODE === "sphere" ? "solid" : "plate";
+  $("bMode").textContent = MODE === "plate" ? "🌀 Chladni 3D" : MODE === "sphere" ? "🔬 Reale" : "🧊 Solidi";
+  scatterSand();
+  figPrev = null;
+  const f = sliderHz();
+  setFigure(Math.min(figCount() - 1, freqToIdx(f)), true);
+  toast(MODE === "plate" ? "🌀 Chladni 3D: la sabbia crea profondità"
+    : MODE === "sphere" ? "🔬 Reale: nube piena, f ∝ √(l(l+1))"
+    : "🧊 Solidi: la sabbia costruisce i poliedri");
+});
+$("bTheme").addEventListener("click", () => {
+  setTheme((themeIdx + 1) % THEMES.length);
+});
+$("bDens").addEventListener("click", () => {
+  const i = (DENSITIES.indexOf(NP) + 1) % DENSITIES.length;
+  allocSand(DENSITIES[i]);
+  $("bDens").textContent = "⬤ " + (NP / 1000) + "k";
+  hudUpdate();
+});
+
+/* ══════════════════════════════════════════════════════════════
+   COMPARTO 10 · AVVIO
+   ══════════════════════════════════════════════════════════════ */
+$("bEnter").addEventListener("click", () => {
+  $("start").classList.add("hide");
+  try { ensureCtx(); } catch (e) {}
+  toast("MOTORE NUOVO attivo · trascina per ruotare · la sabbia migra sui nodi");
+});
+
+initGL();
+allocSand(NP);
+setFigure(plateFreqToIdx(sliderHz()), true);
+resize();
+requestAnimationFrame(loop);
+
+</script>
+</body>
+</html>
